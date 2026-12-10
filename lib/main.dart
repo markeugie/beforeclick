@@ -655,13 +655,17 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               controller: _urlController,
               isChecking: _isChecking,
               hasText: hasInput,
-              onlineCheckEnabled: _onlineCheckEnabled,
               onChanged: () => setState(() {}),
               onSubmit: () => _inspectUrl(_urlController.text),
               onPaste: _pasteAndInspect,
               onScanQr: _scanQrCode,
-              onToggleOnlineCheck: _toggleOnlineCheck,
               onClear: _clear,
+            ),
+            const SizedBox(height: 12),
+            _OnlineCheckToggleCard(
+              enabled: _onlineCheckEnabled,
+              isChecking: _isChecking,
+              onToggle: _toggleOnlineCheck,
             ),
             const SizedBox(height: 20),
             if (_isChecking) ...[
@@ -788,24 +792,20 @@ class _GeminiPromptComposer extends StatelessWidget {
     required this.controller,
     required this.isChecking,
     required this.hasText,
-    required this.onlineCheckEnabled,
     required this.onChanged,
     required this.onSubmit,
     required this.onPaste,
     required this.onScanQr,
-    required this.onToggleOnlineCheck,
     required this.onClear,
   });
 
   final TextEditingController controller;
   final bool isChecking;
   final bool hasText;
-  final bool onlineCheckEnabled;
   final VoidCallback onChanged;
   final VoidCallback onSubmit;
   final VoidCallback onPaste;
   final VoidCallback onScanQr;
-  final VoidCallback onToggleOnlineCheck;
   final VoidCallback onClear;
 
   @override
@@ -819,34 +819,6 @@ class _GeminiPromptComposer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                backgroundColor: onlineCheckEnabled
-                    ? const Color(0xFF137333)
-                    : const Color(0xFFE2E6EB),
-                foregroundColor: onlineCheckEnabled
-                    ? Colors.white
-                    : const Color(0xFF444746),
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                shape: const StadiumBorder(),
-              ),
-              onPressed: isChecking ? null : onToggleOnlineCheck,
-              icon: Icon(
-                onlineCheckEnabled
-                    ? Icons.cloud_done_rounded
-                    : Icons.cloud_off_rounded,
-                size: 18,
-              ),
-              label: Text(
-                onlineCheckEnabled ? 'Online: On' : 'Online: Off',
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
           TextField(
             controller: controller,
             style: const TextStyle(fontSize: 18, color: Color(0xFF1F1F1F)),
@@ -926,6 +898,90 @@ class _GeminiPromptComposer extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OnlineCheckToggleCard extends StatelessWidget {
+  const _OnlineCheckToggleCard({
+    required this.enabled,
+    required this.isChecking,
+    required this.onToggle,
+  });
+
+  final bool enabled;
+  final bool isChecking;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColor =
+        enabled ? const Color(0xFF137333) : const Color(0xFF747775);
+    final bgColor =
+        enabled ? const Color(0xFFE6F4EA) : const Color(0xFFF0F4F9);
+
+    return Material(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: isChecking ? null : onToggle,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  enabled ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                  color: accentColor,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Online Safety Check',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1F1F1F),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      enabled
+                          ? 'On: checks Google Web Risk for scams & malware'
+                          : 'Off: local check only — links stay on your phone',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF444746),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                value: enabled,
+                onChanged: isChecking ? null : (_) => onToggle(),
+                activeThumbColor: Colors.white,
+                activeTrackColor: const Color(0xFF137333),
+                inactiveThumbColor: const Color(0xFF747775),
+                inactiveTrackColor: const Color(0xFFE2E6EB),
+                trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
