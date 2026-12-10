@@ -23,52 +23,100 @@ class ShareViewController: UIViewController {
         guard let item = extensionContext?.inputItems.first as? NSExtensionItem,
               let attachments = item.attachments,
               !attachments.isEmpty else {
+            NSLog("[BeforeClickShare] No attachments in extensionContext")
             finishExtension()
             return
         }
 
-        for provider in attachments {
-            if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [weak self] data, _ in
-                    guard let self = self else { return }
-                    if let url = data as? URL {
-                        self.sendToHost(url.absoluteString)
-                        return
-                    }
-                    if let nsUrl = data as? NSURL, let str = nsUrl.absoluteString {
-                        self.sendToHost(str)
-                        return
-                    }
-                    if let dataBlob = data as? Data,
-                       let str = String(data: dataBlob, encoding: .utf8),
-                       !str.isEmpty {
-                        self.sendToHost(str)
-                        return
-                    }
-                    self.finishExtension()
-                }
-                return
-            }
+        loadNextAttachment(from: attachments, index: 0)
+    }
+
+    private func loadNextAttachment(from attachments: [NSItemProvider], index: Int) {
+        guard index < attachments.count else {
+            NSLog("[BeforeClickShare] No usable URL or text found in attachments")
+            finishExtension()
+            return
         }
 
-        for provider in attachments {
-            if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-                provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [weak self] data, _ in
-                    guard let self = self else { return }
-                    if let text = data as? String {
-                        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty {
-                            self.sendToHost(trimmed)
-                            return
+        let provider = attachments[index]
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+            provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [weak self] data, error in
+                guard let self = self else { return }
+                if let extracted = self.extractString(from: data) {
+                    self.sendToHost(extracted)
+                    return
+                }
+                if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+                    self.loadPlainText(from: provider) { text in
+                        if let text = text {
+                            self.sendToHost(text)
+                        } else {
+                            self.loadNextAttachment(from: attachments, index: index + 1)
                         }
                     }
-                    self.finishExtension()
+                    return
                 }
-                return
+                if let error = error {
+                    NSLog("[BeforeClickShare] UTType.url loadItem error: %@", error.localizedDescription)
+                }
+                self.loadNextAttachment(from: attachments, index: index + 1)
+            }
+            return
+        }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+            loadPlainText(from: provider) { [weak self] text in
+                guard let self = self else { return }
+                if let text = text {
+                    self.sendToHost(text)
+                } else {
+                    self.loadNextAttachment(from: attachments, index: index + 1)
+                }
+            }
+            return
+        }
+
+        loadNextAttachment(from: attachments, index: index + 1)
+    }
+
+    private func loadPlainText(from provider: NSItemProvider, completion: @escaping (String?) -> Void) {
+        provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [weak self] data, error in
+            if let error = error {
+                NSLog("[BeforeClickShare] UTType.plainText loadItem error: %@", error.localizedDescription)
+            }
+            completion(self?.extractString(from: data))
+        }
+    }
+
+    private func extractString(from data: NSSecureCoding?) -> String? {
+        let raw: String?
+        if let url = data as? URL {
+            raw = url.absoluteString
+        } else if let nsUrl = data as? NSURL {
+            raw = nsUrl.absoluteString
+        } else if let text = data as? String {
+            raw = text
+        } else if let dataBlob = data as? Data {
+            raw = String(data: dataBlob, encoding: .utf8)
+        } else {
+            raw = nil
+        }
+
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+
+        if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+            let range = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
+            if let match = detector.firstMatch(in: trimmed, options: [], range: range),
+               let matchedUrl = match.url?.absoluteString {
+                return matchedUrl
             }
         }
 
-        finishExtension()
+        return trimmed
     }
 
     private func sendToHost(_ value: String) {
@@ -84,11 +132,11 @@ class ShareViewController: UIViewController {
                 ? String(bundleId.dropLast(".ShareExtension".count))
                 : "com.example.beforeclick"
 
-            var allowed = CharacterSet.urlQueryAllowed
-            allowed.remove(charactersIn: "+&=")
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
             let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
 
             guard let url = URL(string: "ShareMedia-\(hostBundleId)://dataUrl=\(encoded)") else {
+                NSLog("[BeforeClickShare] Failed to build ShareMedia URL")
                 self.finishExtension()
                 return
             }
@@ -101,8 +149,12 @@ class ShareViewController: UIViewController {
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url, options: [:]) { [weak self] _ in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                application.open(url, options: [:]) { [weak self] success in
+                    if !success {
+                        NSLog("[BeforeClickShare] UIApplication.open returned false, trying openURL:")
+                        _ = application.perform(NSSelectorFromString("openURL:"), with: url)
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         self?.finishExtension()
                     }
                 }
@@ -110,6 +162,7 @@ class ShareViewController: UIViewController {
             }
             responder = current.next
         }
+        NSLog("[BeforeClickShare] No UIApplication in responder chain")
         finishExtension()
     }
 
