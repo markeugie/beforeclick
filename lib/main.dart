@@ -260,6 +260,285 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     }
   }
 
+  void _showHowItWorksSheet(BuildContext context) {
+    final simpleSteps = [
+      (
+        number: '1',
+        title: 'Reads the web address first',
+        description:
+            'Before opening anything, it checks the link text for sneaky spelling tricks, look-alike letters, or risky endings.',
+        icon: Icons.spellcheck_rounded,
+      ),
+      (
+        number: '2',
+        title: 'Follows hidden shortcuts safely',
+        description:
+            'Short links (like bit.ly) can hide where they go. BeforeClick asks where it leads without loading the page, images, or downloads.',
+        icon: Icons.alt_route_rounded,
+      ),
+      (
+        number: '3',
+        title: 'Lets you decide',
+        description:
+            'You see the real website name and any warning signs first, so you only tap Open Website if you trust it.',
+        icon: Icons.verified_user_outlined,
+      ),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          minChildSize: 0.5,
+          maxChildSize: 0.92,
+          builder: (_, scrollController) {
+            return ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDDE3EA),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      color: Color(0xFF0B57D0),
+                      size: 28,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'How BeforeClick checks links',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F1F1F),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F0FE),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Text(
+                    'Think of BeforeClick like a peephole on your front door. Before you open the door to a stranger, you look through the glass first.',
+                    style: TextStyle(
+                      fontSize: 17,
+                      height: 1.45,
+                      color: Color(0xFF1F1F1F),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'In simple words',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1F1F1F),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final step in simpleSteps)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F4F9),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF0B57D0),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            step.number,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      step.title,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF1F1F1F),
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    step.icon,
+                                    size: 20,
+                                    color: const Color(0xFF0B57D0),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                step.description,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  height: 1.45,
+                                  color: Color(0xFF444746),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                const Text(
+                  'For technical folks',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1F1F1F),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "Local checks parse the URL with Dart's built-in Uri class (scheme, userInfo, raw IPv4/IPv6 hosts, Punycode xn-- domains, subdomain depth, and high-risk TLDs). Redirects are resolved with package:http using HEAD (falling back to GET on 405/501) and followRedirects: false, capped at 5 hops within a 4-second timeout.",
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.45,
+                    color: Color(0xFF444746),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F4F9),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final doc in [
+                        (
+                          title: 'BeforeClick URL Validator Source',
+                          subtitle: 'Read domain_validator.dart on GitHub',
+                          url: Uri.https(
+                            'github.com',
+                            '/markeugie/beforeclick/blob/main/lib/services/domain_validator.dart',
+                          ).toString(),
+                          icon: Icons.code_rounded,
+                        ),
+                        (
+                          title: 'Dart Uri Class Docs',
+                          subtitle: 'Built-in parser for scheme, host, userInfo & Punycode',
+                          url: Uri.https(
+                            'api.dart.dev',
+                            '/stable/dart-core/Uri-class.html',
+                          ).toString(),
+                          icon: Icons.menu_book_outlined,
+                        ),
+                        (
+                          title: 'Dart http Package',
+                          subtitle: 'Used for HEAD/GET redirect checks without auto-following',
+                          url: Uri.https('pub.dev', '/packages/http').toString(),
+                          icon: Icons.http_rounded,
+                        ),
+                      ]) ...[
+                        if (doc.title != 'BeforeClick URL Validator Source')
+                          const Divider(height: 1, color: Color(0xFFDDE3EA)),
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                          leading: Icon(
+                            doc.icon,
+                            size: 24,
+                            color: const Color(0xFF0B57D0),
+                          ),
+                          title: Text(
+                            doc.title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1F1F1F),
+                            ),
+                          ),
+                          subtitle: Text(
+                            doc.subtitle,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF444746),
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.open_in_new_rounded,
+                            size: 20,
+                            color: Color(0xFF444746),
+                          ),
+                          onTap: () => _openFinalUrl(doc.url),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0B57D0),
+                    minimumSize: const Size.fromHeight(52),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('Got it', style: TextStyle(fontSize: 17)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _mediaSub?.cancel();
@@ -325,9 +604,21 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showHowItWorksSheet(context),
+        backgroundColor: const Color(0xFF0B57D0),
+        foregroundColor: Colors.white,
+        elevation: 2,
+        shape: const StadiumBorder(),
+        icon: const Icon(Icons.info_outline_rounded),
+        label: const Text(
+          'How it works',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
           children: [
             if (_result == null && !_isChecking) ...[
               const SizedBox(height: 12),
