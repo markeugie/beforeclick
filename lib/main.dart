@@ -772,6 +772,12 @@ class _BreachToolsCard extends StatelessWidget {
         url: safeBrowsingUrl,
         icon: Icons.verified_user_outlined,
       ),
+      (
+        title: 'VirusTotal',
+        subtitle: 'Scan a link across 70+ security engines',
+        url: 'https://www.virustotal.com/gui/home/url',
+        icon: Icons.manage_search_rounded,
+      ),
     ];
 
     return Container(
