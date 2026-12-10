@@ -244,6 +244,22 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     );
   }
 
+  Future<void> _shareApp() async {
+    try {
+      await _shareChannel.invokeMethod<void>('shareApp');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to open Share Sheet.',
+            style: TextStyle(fontSize: 16),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _mediaSub?.cancel();
@@ -291,23 +307,22 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
             TextButton(
               onPressed: _clear,
               child: const Text('New check', style: TextStyle(fontSize: 15)),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                avatar: Icon(
-                  Icons.ios_share,
-                  size: 18,
-                  color: colorScheme.primary,
-                ),
-                label: const Text('Share Setup'),
-                backgroundColor: colorScheme.surfaceContainerHighest,
-                side: BorderSide.none,
-                shape: const StadiumBorder(),
-                onPressed: _openOnboarding,
-              ),
             ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ActionChip(
+              avatar: Icon(
+                Icons.ios_share_rounded,
+                size: 18,
+                color: colorScheme.primary,
+              ),
+              label: const Text('Share'),
+              backgroundColor: colorScheme.surfaceContainerHighest,
+              side: BorderSide.none,
+              shape: const StadiumBorder(),
+              onPressed: _shareApp,
+            ),
+          ),
         ],
       ),
       body: SafeArea(

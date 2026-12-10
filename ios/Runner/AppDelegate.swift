@@ -31,6 +31,8 @@ import UIKit
           let url = self.pendingSharedUrl ?? self.consumeSharedDefaults()
           self.pendingSharedUrl = nil
           result(url)
+        } else if call.method == "shareApp" {
+          self.presentShareSheet(result: result)
         } else {
           result(FlutterMethodNotImplemented)
         }
@@ -117,6 +119,27 @@ import UIKit
       }
       scanner.modalPresentationStyle = .fullScreen
       rootVc.present(scanner, animated: true)
+    }
+  }
+
+  private func presentShareSheet(result: @escaping FlutterResult) {
+    DispatchQueue.main.async {
+      guard let rootVc = self.topMostViewController() else {
+        result(FlutterError(code: "no_presenter", message: "Unable to open share sheet.", details: nil))
+        return
+      }
+      let shareText = "Check suspicious links and QR codes before you tap with BeforeClick!"
+      let items: [Any] = [
+        shareText,
+        URL(string: "https://github.com/markeugie/beforeclick")!,
+      ]
+      let activityVc = UIActivityViewController(activityItems: items, applicationActivities: nil)
+      if let popover = activityVc.popoverPresentationController {
+        popover.sourceView = rootVc.view
+        popover.sourceRect = CGRect(x: rootVc.view.bounds.midX, y: 80, width: 1, height: 1)
+      }
+      rootVc.present(activityVc, animated: true)
+      result(nil)
     }
   }
 
