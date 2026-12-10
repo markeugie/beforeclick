@@ -96,6 +96,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   StreamSubscription<List<SharedMediaFile>>? _mediaSub;
 
   bool _isChecking = false;
+  bool _onlineCheckEnabled = false;
   DomainValidationResult? _result;
   String? _lastHandledUrl;
   DateTime? _lastHandledAt;
@@ -209,6 +210,28 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     });
   }
 
+  void _toggleOnlineCheck() {
+    final nextValue = !_onlineCheckEnabled;
+    setState(() {
+      _onlineCheckEnabled = nextValue;
+    });
+
+    if (nextValue && !_validator.isOnlineConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Online Web Risk enabled. Add --dart-define=WEB_RISK_API_KEY=... to run live lookups.',
+            style: TextStyle(fontSize: 15),
+          ),
+        ),
+      );
+    }
+
+    if (_urlController.text.trim().isNotEmpty) {
+      _inspectUrl(_urlController.text);
+    }
+  }
+
   Future<void> _inspectUrl(String rawUrl) async {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return;
@@ -221,7 +244,10 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
     if (localResult.domain.isEmpty) return;
 
-    final fullResult = await _validator.validate(trimmed);
+    final fullResult = await _validator.validate(
+      trimmed,
+      checkOnline: _onlineCheckEnabled,
+    );
     if (!mounted) return;
 
     setState(() {
@@ -629,10 +655,12 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               controller: _urlController,
               isChecking: _isChecking,
               hasText: hasInput,
+              onlineCheckEnabled: _onlineCheckEnabled,
               onChanged: () => setState(() {}),
               onSubmit: () => _inspectUrl(_urlController.text),
               onPaste: _pasteAndInspect,
               onScanQr: _scanQrCode,
+              onToggleOnlineCheck: _toggleOnlineCheck,
               onClear: _clear,
             ),
             const SizedBox(height: 20),
@@ -760,20 +788,24 @@ class _GeminiPromptComposer extends StatelessWidget {
     required this.controller,
     required this.isChecking,
     required this.hasText,
+    required this.onlineCheckEnabled,
     required this.onChanged,
     required this.onSubmit,
     required this.onPaste,
     required this.onScanQr,
+    required this.onToggleOnlineCheck,
     required this.onClear,
   });
 
   final TextEditingController controller;
   final bool isChecking;
   final bool hasText;
+  final bool onlineCheckEnabled;
   final VoidCallback onChanged;
   final VoidCallback onSubmit;
   final VoidCallback onPaste;
   final VoidCallback onScanQr;
+  final VoidCallback onToggleOnlineCheck;
   final VoidCallback onClear;
 
   @override
@@ -846,6 +878,30 @@ class _GeminiPromptComposer extends StatelessWidget {
                       onPressed: isChecking ? null : onScanQr,
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
                       label: const Text('Scan QR', style: TextStyle(fontSize: 16)),
+                    ),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: onlineCheckEnabled
+                            ? const Color(0xFF137333)
+                            : const Color(0xFFE2E6EB),
+                        foregroundColor: onlineCheckEnabled
+                            ? Colors.white
+                            : const Color(0xFF444746),
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: isChecking ? null : onToggleOnlineCheck,
+                      icon: Icon(
+                        onlineCheckEnabled
+                            ? Icons.cloud_done_rounded
+                            : Icons.cloud_off_rounded,
+                        size: 20,
+                      ),
+                      label: Text(
+                        onlineCheckEnabled ? 'Online: On' : 'Online: Off',
+                        style: const TextStyle(fontSize: 16),
+                      ),
                     ),
                   ],
                 ),

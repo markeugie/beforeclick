@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 enum RiskLevel { safe, caution, high }
@@ -26,6 +27,12 @@ class DomainValidationResult {
 }
 
 class DomainValidator {
+  static const _webRiskApiKey = String.fromEnvironment('WEB_RISK_API_KEY');
+  static const _webRiskProxyUrl = String.fromEnvironment('WEB_RISK_PROXY_URL');
+
+  bool get isOnlineConfigured =>
+      _webRiskApiKey.isNotEmpty || _webRiskProxyUrl.isNotEmpty;
+
   static const _highRiskTlds = {
     'zip',
     'mov',
@@ -64,7 +71,10 @@ class DomainValidator {
     );
   }
 
-  Future<DomainValidationResult> validate(String rawInput) async {
+  Future<DomainValidationResult> validate(
+    String rawInput, {
+    bool checkOnline = false,
+  }) async {
     final trimmed = rawInput.trim();
     final parsed = _parseUri(trimmed);
     if (parsed == null || parsed.host.isEmpty) {
@@ -135,13 +145,115 @@ class DomainValidator {
       client.close();
     }
 
+    var webRiskThreats = const <String>[];
+    if (checkOnline) {
+      final onlineResult = await _checkWebRisk(currentUri.toString());
+      webRiskThreats = onlineResult.threats;
+      if (onlineResult.error != null) {
+        networkError = networkError == null
+            ? onlineResult.error
+            : '$networkError ${onlineResult.error}';
+      }
+    }
+
     return _evaluateUri(
       originalUrl: trimmed,
       finalUri: currentUri,
       redirectChain: redirectChain,
       networkError: networkError,
       extraWarning: nonWebWarning,
+      webRiskThreats: webRiskThreats,
     );
+  }
+
+  Future<({List<String> threats, String? error})> _checkWebRisk(
+    String targetUrl,
+  ) async {
+    if (!isOnlineConfigured) {
+      return (
+        threats: const <String>[],
+        error:
+            'Online check skipped: set WEB_RISK_API_KEY or WEB_RISK_PROXY_URL.',
+      );
+    }
+
+    final Uri endpoint;
+    if (_webRiskProxyUrl.isNotEmpty) {
+      final base = Uri.parse(_webRiskProxyUrl);
+      endpoint = base.replace(
+        queryParameters: {
+          ...base.queryParameters,
+          'uri': targetUrl,
+        },
+      );
+    } else {
+      endpoint = Uri.https('webrisk.googleapis.com', '/v1/uris:search', {
+        'uri': targetUrl,
+        'threatTypes': const [
+          'MALWARE',
+          'SOCIAL_ENGINEERING',
+          'UNWANTED_SOFTWARE',
+        ],
+        'key': _webRiskApiKey,
+      });
+    }
+
+    try {
+      final response =
+          await http.get(endpoint).timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200) {
+        return (
+          threats: const <String>[],
+          error: 'Google Web Risk check failed (HTTP ${response.statusCode}).',
+        );
+      }
+
+      final body = response.body.trim();
+      if (body.isEmpty || body == '{}') {
+        return (threats: const <String>[], error: null);
+      }
+
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) {
+        return (threats: const <String>[], error: null);
+      }
+
+      final threat = decoded['threat'];
+      if (threat is! Map<String, dynamic>) {
+        return (threats: const <String>[], error: null);
+      }
+
+      final rawTypes = threat['threatTypes'];
+      if (rawTypes is! List) {
+        return (threats: const <String>[], error: null);
+      }
+
+      return (
+        threats: rawTypes.whereType<String>().toList(),
+        error: null,
+      );
+    } on TimeoutException {
+      return (
+        threats: const <String>[],
+        error: 'Google Web Risk check timed out.',
+      );
+    } catch (e) {
+      return (
+        threats: const <String>[],
+        error: 'Google Web Risk check error ($e).',
+      );
+    }
+  }
+
+  String _describeWebRiskThreat(String threatType) {
+    return switch (threatType) {
+      'SOCIAL_ENGINEERING' || 'SOCIAL_ENGINEERING_EXTENDED_COVERAGE' =>
+        'Flagged by Google Web Risk as a phishing or deceptive site.',
+      'MALWARE' => 'Flagged by Google Web Risk for hosting malware.',
+      'UNWANTED_SOFTWARE' =>
+        'Flagged by Google Web Risk for unwanted or harmful software.',
+      _ => 'Flagged by Google Web Risk ($threatType).',
+    };
   }
 
   DomainValidationResult _evaluateUri({
@@ -150,8 +262,12 @@ class DomainValidator {
     required List<String> redirectChain,
     required String? networkError,
     String? extraWarning,
+    List<String> webRiskThreats = const [],
   }) {
     final warnings = <String>[];
+    for (final threatType in webRiskThreats) {
+      warnings.add(_describeWebRiskThreat(threatType));
+    }
     if (extraWarning != null) {
       warnings.add(extraWarning);
     }
@@ -198,7 +314,8 @@ class DomainValidator {
     }
 
     final RiskLevel riskLevel;
-    if (finalUri.userInfo.isNotEmpty ||
+    if (webRiskThreats.isNotEmpty ||
+        finalUri.userInfo.isNotEmpty ||
         _ipv4Regex.hasMatch(host) ||
         host.contains('xn--')) {
       riskLevel = RiskLevel.high;
