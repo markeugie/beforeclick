@@ -193,6 +193,7 @@ class DomainValidator {
         },
       );
     } else {
+      final apiKey = _webRiskApiKey.replaceAll('"', '').trim();
       endpoint = Uri.https('webrisk.googleapis.com', '/v1/uris:search', {
         'uri': targetUrl,
         'threatTypes': const [
@@ -200,7 +201,7 @@ class DomainValidator {
           'SOCIAL_ENGINEERING',
           'UNWANTED_SOFTWARE',
         ],
-        'key': _webRiskApiKey,
+        'key': apiKey,
       });
     }
 
