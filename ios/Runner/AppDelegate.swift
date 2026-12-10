@@ -42,7 +42,10 @@ import UIKit
     open url: URL,
     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    handleIncomingShareURL(url)
+    if url.scheme?.lowercased().hasPrefix("sharemedia-") == true {
+      handleIncomingShareURL(url)
+      return true
+    }
     return super.application(app, open: url, options: options)
   }
 

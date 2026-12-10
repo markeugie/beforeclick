@@ -22,7 +22,7 @@ class SceneDelegate: FlutterSceneDelegate {
 
   private func forwardToAppDelegate(_ url: URL) {
     if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
-      _ = appDelegate.application(UIApplication.shared, open: url, options: [:])
+      appDelegate.handleIncomingShareURL(url)
     }
   }
 }
