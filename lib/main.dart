@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -34,6 +35,8 @@ class LinkInspectorPage extends StatefulWidget {
 }
 
 class _LinkInspectorPageState extends State<LinkInspectorPage> {
+  static const _shareChannel = MethodChannel('beforeclick/share');
+
   final _validator = DomainValidator();
   final _urlController = TextEditingController();
   StreamSubscription<List<SharedMediaFile>>? _mediaSub;
@@ -48,6 +51,18 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   }
 
   void _initSharingIntent() {
+    _shareChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onSharedUrl' && call.arguments is String) {
+        _applySharedUrl(call.arguments as String);
+      }
+    });
+
+    _shareChannel.invokeMethod<String>('getInitialSharedUrl').then((url) {
+      if (url != null && url.trim().isNotEmpty) {
+        _applySharedUrl(url);
+      }
+    }).catchError((_) {});
+
     _mediaSub = ReceiveSharingIntent.instance.getMediaStream().listen(
       _handleSharedFiles,
       onError: (_) {},
@@ -61,7 +76,11 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
   void _handleSharedFiles(List<SharedMediaFile> files) {
     if (files.isEmpty) return;
-    final shared = files.first.path.trim();
+    _applySharedUrl(files.first.path);
+  }
+
+  void _applySharedUrl(String rawUrl) {
+    final shared = rawUrl.trim();
     if (shared.isEmpty) return;
     _urlController.text = shared;
     _inspectUrl(shared);
