@@ -762,6 +762,12 @@ class _BreachToolsCard extends StatelessWidget {
 
     final tools = [
       (
+        title: 'Cyber.gov.au (Australian Gov)',
+        subtitle: 'Easy scam, safety, and cyber security guides',
+        url: 'https://www.cyber.gov.au/',
+        icon: Icons.public_rounded,
+      ),
+      (
         title: 'Have I Been Pwned',
         subtitle: 'Check if your email was in a data breach',
         url: 'https://haveibeenpwned.com/',
