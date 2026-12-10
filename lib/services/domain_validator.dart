@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/local_secrets.dart';
@@ -206,6 +207,9 @@ class DomainValidator {
     try {
       final response =
           await http.get(endpoint).timeout(const Duration(seconds: 3));
+      debugPrint(
+        '[WebRisk] url=$targetUrl status=${response.statusCode} body=${response.body}',
+      );
       if (response.statusCode != 200) {
         return (
           threats: const <String>[],
@@ -238,11 +242,13 @@ class DomainValidator {
         error: null,
       );
     } on TimeoutException {
+      debugPrint('[WebRisk] url=$targetUrl error=timeout');
       return (
         threats: const <String>[],
         error: 'Google Web Risk check timed out.',
       );
     } catch (e) {
+      debugPrint('[WebRisk] url=$targetUrl error=$e');
       return (
         threats: const <String>[],
         error: 'Google Web Risk check error ($e).',
