@@ -224,6 +224,11 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                   ),
                 ),
               ),
+            const SizedBox(height: 16),
+            _BreachToolsCard(
+              checkedUrl: _result?.finalUrl,
+              onOpenUrl: _openFinalUrl,
+            ),
           ],
         ),
       ),
@@ -298,6 +303,88 @@ class _ResultCard extends StatelessWidget {
               icon: const Icon(Icons.open_in_browser),
               label: const Text('Open in Browser'),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BreachToolsCard extends StatelessWidget {
+  const _BreachToolsCard({
+    required this.checkedUrl,
+    required this.onOpenUrl,
+  });
+
+  final String? checkedUrl;
+  final Future<void> Function(String url) onOpenUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeBrowsingUrl = (checkedUrl != null && checkedUrl!.isNotEmpty)
+        ? 'https://transparencyreport.google.com/safe-browsing/search?url=${Uri.encodeComponent(checkedUrl!)}'
+        : 'https://transparencyreport.google.com/safe-browsing/search';
+
+    final tools = [
+      (
+        title: 'Have I Been Pwned',
+        subtitle: 'Check if your email was exposed in a data breach',
+        url: 'https://haveibeenpwned.com/',
+        icon: Icons.mark_email_read_outlined,
+      ),
+      (
+        title: 'Pwned Passwords',
+        subtitle: 'Check if a password has appeared in known breaches',
+        url: 'https://haveibeenpwned.com/Passwords',
+        icon: Icons.password_outlined,
+      ),
+      (
+        title: 'Mozilla Monitor',
+        subtitle: 'Free data breach scan and exposure alerts',
+        url: 'https://monitor.mozilla.org/',
+        icon: Icons.privacy_tip_outlined,
+      ),
+      (
+        title: 'Google Safe Browsing',
+        subtitle: checkedUrl != null && checkedUrl!.isNotEmpty
+            ? 'Check this URL in Google Transparency Report'
+            : 'Check if a site is flagged as unsafe',
+        url: safeBrowsingUrl,
+        icon: Icons.verified_user_outlined,
+      ),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.security,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Data Breach & Safety Checks',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final tool in tools)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(tool.icon),
+                title: Text(tool.title),
+                subtitle: Text(tool.subtitle),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => onOpenUrl(tool.url),
+              ),
           ],
         ),
       ),
