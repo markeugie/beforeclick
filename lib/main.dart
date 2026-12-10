@@ -16,11 +16,28 @@ class BeforeClickApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.fromSeed(seedColor: Colors.indigo);
+
     return MaterialApp(
       title: 'BeforeClick',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        colorScheme: colorScheme,
         useMaterial3: true,
+        textTheme: const TextTheme(
+          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          titleMedium: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          bodyLarge: TextStyle(fontSize: 17, height: 1.45),
+          bodyMedium: TextStyle(fontSize: 16, height: 1.45),
+          labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          color: colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: colorScheme.outlineVariant),
+          ),
+        ),
       ),
       home: const LinkInspectorPage(),
     );
@@ -104,7 +121,12 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     if (text.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Clipboard is empty.')),
+        const SnackBar(
+          content: Text(
+            'Nothing copied yet. Copy a link first, then tap Paste.',
+            style: TextStyle(fontSize: 16),
+          ),
+        ),
       );
       return;
     }
@@ -156,57 +178,93 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
+      backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: AppBar(
-        title: const Text('BeforeClick'),
+        title: const Text(
+          'BeforeClick',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        ),
         actions: [
           if (_urlController.text.isNotEmpty || _result != null)
-            IconButton(
-              tooltip: 'Clear',
-              icon: const Icon(Icons.clear),
+            TextButton.icon(
               onPressed: _clear,
+              icon: const Icon(Icons.close, size: 22),
+              label: const Text('Clear', style: TextStyle(fontSize: 16)),
             ),
         ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           children: [
-            TextField(
-              controller: _urlController,
-              decoration: InputDecoration(
-                labelText: 'Shared or pasted URL',
-                hintText: 'https://example.com',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.search),
-                  onPressed: () => _inspectUrl(_urlController.text),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Check a link before opening',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _urlController,
+                      style: const TextStyle(fontSize: 17),
+                      decoration: InputDecoration(
+                        hintText: 'https://example.com',
+                        hintStyle: const TextStyle(fontSize: 17),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
+                      ),
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.go,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: _inspectUrl,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: _isChecking
+                                ? null
+                                : () => _inspectUrl(_urlController.text),
+                            icon: const Icon(Icons.shield_outlined, size: 22),
+                            label: const Text('Check Link'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(116, 52),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _isChecking ? null : _pasteAndInspect,
+                          icon: const Icon(Icons.content_paste, size: 22),
+                          label: const Text('Paste'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: _inspectUrl,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _isChecking
-                        ? null
-                        : () => _inspectUrl(_urlController.text),
-                    icon: const Icon(Icons.shield_outlined),
-                    label: const Text('Check URL'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _isChecking ? null : _pasteAndInspect,
-                  icon: const Icon(Icons.content_paste),
-                  label: const Text('Paste'),
-                ),
-              ],
             ),
             const SizedBox(height: 16),
             if (_isChecking) ...[
@@ -219,17 +277,22 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 onOpen: () => _openFinalUrl(_result!.finalUrl),
               )
             else if (!_isChecking)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.link, size: 28),
-                      SizedBox(width: 12),
-                      Expanded(
+                      Icon(
+                        Icons.touch_app_outlined,
+                        size: 32,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
                         child: Text(
-                          'Share a link from Safari, or paste/type a URL above to check its domain and redirects before opening.',
+                          'Share any link from Messages or Safari, or tap Paste above to check if a website looks safe before you open it.',
+                          style: TextStyle(fontSize: 16, height: 1.5),
                         ),
                       ),
                     ],
@@ -259,61 +322,134 @@ class _ResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color, icon) = switch (result.riskLevel) {
-      RiskLevel.safe => ('Looks Safe', Colors.green, Icons.verified_user),
-      RiskLevel.caution => ('Caution', Colors.orange, Icons.warning_amber),
-      RiskLevel.high => ('High Risk', Colors.red, Icons.gpp_bad),
+    final (label, color, bgColor, icon) = switch (result.riskLevel) {
+      RiskLevel.safe => (
+          'Looks Safe',
+          Colors.green.shade800,
+          Colors.green.shade50,
+          Icons.verified_user,
+        ),
+      RiskLevel.caution => (
+          'Be Careful',
+          Colors.orange.shade900,
+          Colors.orange.shade50,
+          Icons.warning_amber_rounded,
+        ),
+      RiskLevel.high => (
+          'High Risk — Be Careful',
+          Colors.red.shade800,
+          Colors.red.shade50,
+          Icons.gpp_bad,
+        ),
     };
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: color),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(color: color, fontWeight: FontWeight.bold),
-                ),
-              ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: color, size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             if (result.domain.isNotEmpty) ...[
-              Text('Domain: ${result.domain}',
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
+              Text(
+                'Website',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                result.domain,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
-            Text('Destination: ${result.finalUrl}'),
+            Text(
+              'Full Link',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              result.finalUrl,
+              style: const TextStyle(fontSize: 16, height: 1.4),
+            ),
             if (result.networkError != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
                 result.networkError!,
-                style: TextStyle(color: Colors.orange.shade800),
+                style: TextStyle(
+                  fontSize: 15,
+                  color: Colors.orange.shade900,
+                ),
               ),
             ],
             if (result.warnings.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text('Findings:',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
+              const SizedBox(height: 16),
+              const Text(
+                'What we noticed',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
               for (final warning in result.warnings)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('• $warning'),
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('•  ', style: TextStyle(fontSize: 17)),
+                      Expanded(
+                        child: Text(
+                          warning,
+                          style: const TextStyle(fontSize: 16, height: 1.45),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: result.domain.isEmpty ? null : onOpen,
-              icon: const Icon(Icons.open_in_browser),
-              label: const Text('Open in Browser'),
+              icon: const Icon(Icons.open_in_browser, size: 22),
+              label: const Text('Open Website'),
             ),
           ],
         ),
@@ -340,27 +476,27 @@ class _BreachToolsCard extends StatelessWidget {
     final tools = [
       (
         title: 'Have I Been Pwned',
-        subtitle: 'Check if your email was exposed in a data breach',
+        subtitle: 'Check if your email was in a data breach',
         url: 'https://haveibeenpwned.com/',
         icon: Icons.mark_email_read_outlined,
       ),
       (
         title: 'Pwned Passwords',
-        subtitle: 'Check if a password has appeared in known breaches',
+        subtitle: 'Check if a password was leaked online',
         url: 'https://haveibeenpwned.com/Passwords',
         icon: Icons.password_outlined,
       ),
       (
         title: 'Mozilla Monitor',
-        subtitle: 'Free data breach scan and exposure alerts',
+        subtitle: 'Free data breach scan and alerts',
         url: 'https://monitor.mozilla.org/',
         icon: Icons.privacy_tip_outlined,
       ),
       (
         title: 'Google Safe Browsing',
         subtitle: checkedUrl != null && checkedUrl!.isNotEmpty
-            ? 'Check this URL in Google Transparency Report'
-            : 'Check if a site is flagged as unsafe',
+            ? 'Check this website in Google Safe Browsing'
+            : 'Check if a website is flagged as unsafe',
         url: safeBrowsingUrl,
         icon: Icons.verified_user_outlined,
       ),
@@ -368,7 +504,7 @@ class _BreachToolsCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -376,27 +512,39 @@ class _BreachToolsCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.security,
+                  size: 26,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'Data Breach & Safety Checks',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Data Breach & Safety Checks',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            for (final tool in tools)
+            const SizedBox(height: 10),
+            for (var i = 0; i < tools.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
               ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(tool.icon),
-                title: Text(tool.title),
-                subtitle: Text(tool.subtitle),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => onOpenUrl(tool.url),
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                leading: Icon(tools[i].icon, size: 26),
+                title: Text(
+                  tools[i].title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  tools[i].subtitle,
+                  style: const TextStyle(fontSize: 15, height: 1.35),
+                ),
+                trailing: const Icon(Icons.open_in_new, size: 20),
+                onTap: () => onOpenUrl(tools[i].url),
               ),
+            ],
           ],
         ),
       ),
