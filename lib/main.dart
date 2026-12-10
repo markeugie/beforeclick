@@ -1387,60 +1387,6 @@ class _DomainAgeRow extends StatelessWidget {
           : 'Registered $years years ago';
     }
 
-    final (icon, color) = if (ageDays < 7)
-      (Icons.new_releases_rounded, const Color(0xFFC5221F))
-    else if (ageDays < 30)
-      (Icons.schedule_rounded, const Color(0xFFB06000))
-    else
-      (Icons.calendar_today_rounded, const Color(0xFF137333));
-
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Domain age: $ageText',
-            style: const TextStyle(
-              fontSize: 14,
-              color: Color(0xFF1F1F1F),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DomainAgeRow extends StatelessWidget {
-  const _DomainAgeRow({required this.registeredAt});
-
-  final DateTime registeredAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final rawDays = DateTime.now().toUtc().difference(registeredAt.toUtc()).inDays;
-    final ageDays = rawDays < 0 ? 0 : rawDays;
-
-    final String ageText;
-    if (ageDays == 0) {
-      ageText = 'Registered today';
-    } else if (ageDays == 1) {
-      ageText = 'Registered 1 day ago';
-    } else if (ageDays < 30) {
-      ageText = 'Registered $ageDays days ago';
-    } else if (ageDays < 365) {
-      final months = (ageDays / 30).floor();
-      ageText = months == 1
-          ? 'Registered 1 month ago'
-          : 'Registered $months months ago';
-    } else {
-      final years = (ageDays / 365).floor();
-      ageText = years == 1
-          ? 'Registered 1 year ago'
-          : 'Registered $years years ago';
-    }
-
     final (icon, color) = ageDays < 7
         ? (Icons.new_releases_rounded, const Color(0xFFC5221F))
         : ageDays < 30
