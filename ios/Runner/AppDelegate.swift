@@ -33,6 +33,9 @@ import UIKit
           result(url)
         } else if call.method == "shareApp" {
           self.presentShareSheet(result: result)
+        } else if call.method == "getClipboardText" {
+          let text = UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString
+          result(text?.trimmingCharacters(in: .whitespacesAndNewlines))
         } else {
           result(FlutterMethodNotImplemented)
         }

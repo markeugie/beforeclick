@@ -154,8 +154,20 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   }
 
   Future<void> _pasteAndInspect() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text?.trim() ?? '';
+    var text = '';
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      text = data?.text?.trim() ?? '';
+    } catch (_) {}
+
+    if (text.isEmpty) {
+      try {
+        final nativeText =
+            await _shareChannel.invokeMethod<String>('getClipboardText');
+        text = nativeText?.trim() ?? '';
+      } catch (_) {}
+    }
+
     if (text.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -168,7 +180,13 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
       );
       return;
     }
-    _urlController.text = text;
+
+    setState(() {
+      _urlController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    });
     await _inspectUrl(text);
   }
 
