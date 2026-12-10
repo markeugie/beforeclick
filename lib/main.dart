@@ -89,6 +89,7 @@ class LinkInspectorPage extends StatefulWidget {
 
 class _LinkInspectorPageState extends State<LinkInspectorPage> {
   static const _shareChannel = MethodChannel('beforeclick/share');
+  static const _qrChannel = MethodChannel('beforeclick/qr');
 
   final _validator = DomainValidator();
   final _urlController = TextEditingController();
@@ -168,6 +169,36 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     }
     _urlController.text = text;
     await _inspectUrl(text);
+  }
+
+  Future<void> _scanQrCode() async {
+    try {
+      final scanned = await _qrChannel.invokeMethod<String>('scanQr');
+      final text = scanned?.trim() ?? '';
+      if (text.isEmpty) return;
+      _urlController.text = text;
+      await _inspectUrl(text);
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.message ?? 'Could not open QR scanner.',
+            style: const TextStyle(fontSize: 16),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'QR scanning is available on iPhone.',
+            style: TextStyle(fontSize: 16),
+          ),
+        ),
+      );
+    }
   }
 
   void _clear() {
@@ -295,6 +326,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               onChanged: () => setState(() {}),
               onSubmit: () => _inspectUrl(_urlController.text),
               onPaste: _pasteAndInspect,
+              onScanQr: _scanQrCode,
               onClear: _clear,
             ),
             const SizedBox(height: 20),
@@ -350,7 +382,7 @@ class _GeminiGreetingHeader extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Paste a link below or share directly from Messages and Safari.',
+          'Paste, scan a QR code, or share directly from Messages and Safari.',
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -425,6 +457,7 @@ class _GeminiPromptComposer extends StatelessWidget {
     required this.onChanged,
     required this.onSubmit,
     required this.onPaste,
+    required this.onScanQr,
     required this.onClear,
   });
 
@@ -434,6 +467,7 @@ class _GeminiPromptComposer extends StatelessWidget {
   final VoidCallback onChanged;
   final VoidCallback onSubmit;
   final VoidCallback onPaste;
+  final VoidCallback onScanQr;
   final VoidCallback onClear;
 
   @override
@@ -482,12 +516,25 @@ class _GeminiPromptComposer extends StatelessWidget {
                   backgroundColor: Colors.white,
                   foregroundColor: const Color(0xFF1F1F1F),
                   minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   shape: const StadiumBorder(),
                 ),
                 onPressed: isChecking ? null : onPaste,
                 icon: const Icon(Icons.content_paste_rounded, size: 20),
                 label: const Text('Paste', style: TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF1F1F1F),
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: isChecking ? null : onScanQr,
+                icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                label: const Text('Scan QR', style: TextStyle(fontSize: 16)),
               ),
               const Spacer(),
               FilledButton.icon(
