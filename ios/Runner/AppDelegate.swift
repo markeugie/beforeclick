@@ -36,6 +36,12 @@ import UIKit
         } else if call.method == "getClipboardText" {
           let text = UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString
           result(text?.trimmingCharacters(in: .whitespacesAndNewlines))
+        } else if call.method == "getShareSheetPinned" {
+          result(UserDefaults.standard.bool(forKey: "shareSheetPinned"))
+        } else if call.method == "setShareSheetPinned" {
+          let pinned = call.arguments as? Bool ?? false
+          UserDefaults.standard.set(pinned, forKey: "shareSheetPinned")
+          result(nil)
         } else {
           result(FlutterMethodNotImplemented)
         }

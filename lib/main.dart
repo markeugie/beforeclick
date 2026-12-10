@@ -97,6 +97,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
   bool _isChecking = false;
   bool _onlineCheckEnabled = false;
+  bool _shareSheetPinned = false;
   DomainValidationResult? _result;
   String? _lastHandledUrl;
   DateTime? _lastHandledAt;
@@ -113,6 +114,13 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
         _applySharedUrl(call.arguments as String);
       }
     });
+
+    _shareChannel.invokeMethod<bool>('getShareSheetPinned').then((pinned) {
+      if (!mounted || pinned == null) return;
+      setState(() {
+        _shareSheetPinned = pinned;
+      });
+    }).catchError((_) {});
 
     _shareChannel.invokeMethod<String>('getInitialSharedUrl').then((url) {
       if (url != null && url.trim().isNotEmpty) {
@@ -280,10 +288,22 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _setShareSheetPinned(bool pinned) async {
+    setState(() {
+      _shareSheetPinned = pinned;
+    });
+    try {
+      await _shareChannel.invokeMethod<void>('setShareSheetPinned', pinned);
+    } catch (_) {}
+  }
+
   void _openOnboarding() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const ShareSheetOnboardingPage(),
+        builder: (_) => ShareSheetOnboardingPage(
+          isPinned: _shareSheetPinned,
+          onMarkPinned: () => _setShareSheetPinned(true),
+        ),
       ),
     );
   }
@@ -666,7 +686,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
           children: [
             if (_result == null && !_isChecking) ...[
               const SizedBox(height: 12),
-              _GeminiGreetingHeader(onOpenSetup: _openOnboarding),
+              const _GeminiGreetingHeader(),
               const SizedBox(height: 20),
             ],
             _GeminiPromptComposer(
@@ -684,6 +704,12 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               enabled: _onlineCheckEnabled,
               isChecking: _isChecking,
               onToggle: _toggleOnlineCheck,
+            ),
+            const SizedBox(height: 12),
+            _ShareSheetGuideCard(
+              isPinned: _shareSheetPinned,
+              onOpenGuide: _openOnboarding,
+              onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
             ),
             const SizedBox(height: 20),
             if (_isChecking) ...[
@@ -712,9 +738,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 }
 
 class _GeminiGreetingHeader extends StatelessWidget {
-  const _GeminiGreetingHeader({required this.onOpenSetup});
-
-  final VoidCallback onOpenSetup;
+  const _GeminiGreetingHeader();
 
   @override
   Widget build(BuildContext context) {
@@ -743,64 +767,134 @@ class _GeminiGreetingHeader extends StatelessWidget {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
         ),
-        const SizedBox(height: 16),
-        InkWell(
-          onTap: onOpenSetup,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F4F9),
-              borderRadius: BorderRadius.circular(20),
-            ),
+      ],
+    );
+  }
+}
+
+class _ShareSheetGuideCard extends StatelessWidget {
+  const _ShareSheetGuideCard({
+    required this.isPinned,
+    required this.onOpenGuide,
+    required this.onTogglePinned,
+  });
+
+  final bool isPinned;
+  final VoidCallback onOpenGuide;
+  final VoidCallback onTogglePinned;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isPinned) {
+      return Material(
+        color: const Color(0xFFF0F4F9),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onOpenGuide,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.star_outline_rounded,
-                    color: Color(0xFF0B57D0),
-                    size: 24,
-                  ),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 18,
+                  color: Color(0xFF137333),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 8),
                 const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pin BeforeClick to Share Sheet',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1F1F1F),
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Quick 4-step guide for Safari & SMS',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF444746),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'Pinned to Share Sheet',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF444746),
+                    ),
                   ),
                 ),
+                const Text(
+                  'View guide',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0B57D0),
+                  ),
+                ),
+                const SizedBox(width: 4),
                 const Icon(
                   Icons.chevron_right_rounded,
-                  color: Color(0xFF444746),
-                  size: 26,
+                  size: 18,
+                  color: Color(0xFF0B57D0),
                 ),
               ],
             ),
           ),
         ),
-      ],
+      );
+    }
+
+    return Material(
+      color: const Color(0xFFF0F4F9),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onOpenGuide,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.star_outline_rounded,
+                  color: Color(0xFF0B57D0),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pin BeforeClick to Share Sheet',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1F1F1F),
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Quick 4-step guide for Safari & SMS',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF444746),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF0B57D0),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 36),
+                ),
+                onPressed: onTogglePinned,
+                child: const Text(
+                  'Done',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1383,7 +1477,14 @@ class _BreachToolsCard extends StatelessWidget {
 }
 
 class ShareSheetOnboardingPage extends StatelessWidget {
-  const ShareSheetOnboardingPage({super.key});
+  const ShareSheetOnboardingPage({
+    super.key,
+    this.isPinned = false,
+    this.onMarkPinned,
+  });
+
+  final bool isPinned;
+  final VoidCallback? onMarkPinned;
 
   @override
   Widget build(BuildContext context) {
@@ -1515,8 +1616,16 @@ class ShareSheetOnboardingPage extends StatelessWidget {
                 minimumSize: const Size.fromHeight(52),
                 shape: const StadiumBorder(),
               ),
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Got it', style: TextStyle(fontSize: 17)),
+              onPressed: () {
+                if (!isPinned) {
+                  onMarkPinned?.call();
+                }
+                Navigator.of(context).pop();
+              },
+              child: Text(
+                isPinned ? 'Got it' : "I've pinned it",
+                style: const TextStyle(fontSize: 17),
+              ),
             ),
           ],
         ),
