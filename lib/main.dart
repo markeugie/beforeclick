@@ -1052,7 +1052,97 @@ class _ResultCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: result.onlineCheckUsed
+                  ? const Color(0xFFE6F4EA)
+                  : const Color(0xFFF0F4F9),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: result.onlineCheckUsed
+                            ? const Color(0xFF137333)
+                            : const Color(0xFF747775),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      result.onlineCheckUsed
+                          ? 'Deep Scan • Google Web Risk'
+                          : 'Basic Local Check',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: result.onlineCheckUsed
+                            ? const Color(0xFF137333)
+                            : const Color(0xFF444746),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 18,
+                      color: Color(0xFF137333),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Link structure & redirects: Checked',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF1F1F1F),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      result.onlineCheckUsed
+                          ? Icons.verified_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 18,
+                      color: result.onlineCheckUsed
+                          ? const Color(0xFF137333)
+                          : const Color(0xFF747775),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        result.onlineCheckUsed
+                            ? 'Live scam & malware database: Verified'
+                            : 'Live scam & malware database: Not checked',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: result.onlineCheckUsed
+                              ? const Color(0xFF1F1F1F)
+                              : const Color(0xFF444746),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           if (result.domain.isNotEmpty) ...[
             const Text(
               'Website',

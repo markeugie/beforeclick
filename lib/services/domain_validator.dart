@@ -16,6 +16,7 @@ class DomainValidationResult {
     required this.warnings,
     required this.redirectChain,
     this.networkError,
+    this.onlineCheckUsed = false,
   });
 
   final String originalUrl;
@@ -25,6 +26,7 @@ class DomainValidationResult {
   final List<String> warnings;
   final List<String> redirectChain;
   final String? networkError;
+  final bool onlineCheckUsed;
 
   bool get isSafe => riskLevel == RiskLevel.safe;
 }
@@ -152,6 +154,7 @@ class DomainValidator {
     }
 
     var webRiskThreats = const <String>[];
+    var onlineCheckUsed = false;
     if (checkOnline) {
       final onlineResult = await _checkWebRisk(currentUri.toString());
       webRiskThreats = onlineResult.threats;
@@ -159,6 +162,8 @@ class DomainValidator {
         networkError = networkError == null
             ? onlineResult.error
             : '$networkError ${onlineResult.error}';
+      } else {
+        onlineCheckUsed = true;
       }
     }
 
@@ -169,6 +174,7 @@ class DomainValidator {
       networkError: networkError,
       extraWarning: nonWebWarning,
       webRiskThreats: webRiskThreats,
+      onlineCheckUsed: onlineCheckUsed,
     );
   }
 
@@ -275,6 +281,7 @@ class DomainValidator {
     required String? networkError,
     String? extraWarning,
     List<String> webRiskThreats = const [],
+    bool onlineCheckUsed = false,
   }) {
     final warnings = <String>[];
     for (final threatType in webRiskThreats) {
@@ -345,6 +352,7 @@ class DomainValidator {
       warnings: warnings,
       redirectChain: redirectChain,
       networkError: networkError,
+      onlineCheckUsed: onlineCheckUsed,
     );
   }
 
