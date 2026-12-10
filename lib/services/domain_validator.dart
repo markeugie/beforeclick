@@ -17,6 +17,7 @@ class DomainValidationResult {
     required this.redirectChain,
     this.networkError,
     this.onlineCheckUsed = false,
+    this.domainRegisteredAt,
   });
 
   final String originalUrl;
@@ -27,6 +28,7 @@ class DomainValidationResult {
   final List<String> redirectChain;
   final String? networkError;
   final bool onlineCheckUsed;
+  final DateTime? domainRegisteredAt;
 
   bool get isSafe => riskLevel == RiskLevel.safe;
 }
@@ -154,9 +156,13 @@ class DomainValidator {
     }
 
     var webRiskThreats = const <String>[];
+    DateTime? domainRegisteredAt;
     var onlineCheckUsed = false;
     if (checkOnline) {
-      final onlineResult = await _checkWebRisk(currentUri.toString());
+      final webRiskFuture = _checkWebRisk(currentUri.toString());
+      final rdapFuture = _checkRdapRegistrationDate(currentUri.host);
+      final onlineResult = await webRiskFuture;
+      domainRegisteredAt = await rdapFuture;
       webRiskThreats = onlineResult.threats;
       if (onlineResult.error != null) {
         networkError = networkError == null
@@ -175,6 +181,7 @@ class DomainValidator {
       extraWarning: nonWebWarning,
       webRiskThreats: webRiskThreats,
       onlineCheckUsed: onlineCheckUsed,
+      domainRegisteredAt: domainRegisteredAt,
     );
   }
 
@@ -274,6 +281,94 @@ class DomainValidator {
     };
   }
 
+  static const _twoLevelSuffixes = {
+    'com.au',
+    'net.au',
+    'org.au',
+    'edu.au',
+    'gov.au',
+    'co.uk',
+    'org.uk',
+    'ac.uk',
+    'gov.uk',
+    'co.nz',
+    'org.nz',
+    'net.nz',
+    'co.jp',
+    'ne.jp',
+    'or.jp',
+    'com.br',
+    'com.sg',
+    'com.ph',
+    'co.za',
+    'co.in',
+    'com.mx',
+  };
+
+  String? _extractRegistrableDomain(String host) {
+    var normalized = host.trim().toLowerCase();
+    while (normalized.endsWith('.')) {
+      normalized = normalized.substring(0, normalized.length - 1);
+    }
+    if (normalized.isEmpty ||
+        normalized == 'localhost' ||
+        _ipv4Regex.hasMatch(normalized) ||
+        normalized.contains(':')) {
+      return null;
+    }
+
+    final parts = normalized.split('.').where((p) => p.isNotEmpty).toList();
+    if (parts.length < 2) return null;
+
+    if (parts.length >= 3) {
+      final lastTwo = '${parts[parts.length - 2]}.${parts.last}';
+      if (_twoLevelSuffixes.contains(lastTwo)) {
+        return parts.sublist(parts.length - 3).join('.');
+      }
+    }
+    return parts.sublist(parts.length - 2).join('.');
+  }
+
+  Future<DateTime?> _checkRdapRegistrationDate(String host) async {
+    final registrableDomain = _extractRegistrableDomain(host);
+    if (registrableDomain == null) return null;
+
+    final endpoint = Uri.https('rdap.org', '/domain/$registrableDomain');
+    try {
+      final response = await http.get(
+        endpoint,
+        headers: const {'Accept': 'application/rdap+json, application/json'},
+      ).timeout(const Duration(seconds: 3));
+      debugPrint(
+        '[RDAP] domain=$registrableDomain status=${response.statusCode}',
+      );
+      if (response.statusCode != 200) return null;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return null;
+
+      final events = decoded['events'];
+      if (events is! List) return null;
+
+      for (final event in events) {
+        if (event is! Map<String, dynamic>) continue;
+        if (event['eventAction'] == 'registration') {
+          final rawDate = event['eventDate'];
+          if (rawDate is String) {
+            return DateTime.tryParse(rawDate)?.toUtc();
+          }
+        }
+      }
+      return null;
+    } on TimeoutException {
+      debugPrint('[RDAP] domain=$registrableDomain error=timeout');
+      return null;
+    } catch (e) {
+      debugPrint('[RDAP] domain=$registrableDomain error=$e');
+      return null;
+    }
+  }
+
   DomainValidationResult _evaluateUri({
     required String originalUrl,
     required Uri finalUri,
@@ -282,6 +377,7 @@ class DomainValidator {
     String? extraWarning,
     List<String> webRiskThreats = const [],
     bool onlineCheckUsed = false,
+    DateTime? domainRegisteredAt,
   }) {
     final warnings = <String>[];
     for (final threatType in webRiskThreats) {
@@ -289,6 +385,30 @@ class DomainValidator {
     }
     if (extraWarning != null) {
       warnings.add(extraWarning);
+    }
+
+    int? domainAgeDays;
+    if (domainRegisteredAt != null) {
+      domainAgeDays = DateTime.now()
+          .toUtc()
+          .difference(domainRegisteredAt.toUtc())
+          .inDays;
+      if (domainAgeDays < 0) domainAgeDays = 0;
+
+      if (domainAgeDays < 7) {
+        final ageLabel = domainAgeDays == 0
+            ? 'today'
+            : domainAgeDays == 1
+                ? '1 day ago'
+                : '$domainAgeDays days ago';
+        warnings.add(
+          'This website was created very recently ($ageLabel) — a common sign of brand-new scam sites.',
+        );
+      } else if (domainAgeDays < 30) {
+        warnings.add(
+          'This website is fairly new (created $domainAgeDays days ago).',
+        );
+      }
     }
 
     final host = finalUri.host.toLowerCase();
@@ -332,8 +452,10 @@ class DomainValidator {
       );
     }
 
+    final isVeryNewDomain = domainAgeDays != null && domainAgeDays < 7;
     final RiskLevel riskLevel;
     if (webRiskThreats.isNotEmpty ||
+        isVeryNewDomain ||
         finalUri.userInfo.isNotEmpty ||
         _ipv4Regex.hasMatch(host) ||
         host.contains('xn--')) {
@@ -353,6 +475,7 @@ class DomainValidator {
       redirectChain: redirectChain,
       networkError: networkError,
       onlineCheckUsed: onlineCheckUsed,
+      domainRegisteredAt: domainRegisteredAt,
     );
   }
 
