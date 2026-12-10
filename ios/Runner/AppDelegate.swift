@@ -42,6 +42,12 @@ import UIKit
           let pinned = call.arguments as? Bool ?? false
           UserDefaults.standard.set(pinned, forKey: "shareSheetPinned")
           result(nil)
+        } else if call.method == "getOnlineCheckEnabled" {
+          result(UserDefaults.standard.bool(forKey: "onlineCheckEnabled"))
+        } else if call.method == "setOnlineCheckEnabled" {
+          let enabled = call.arguments as? Bool ?? false
+          UserDefaults.standard.set(enabled, forKey: "onlineCheckEnabled")
+          result(nil)
         } else {
           result(FlutterMethodNotImplemented)
         }

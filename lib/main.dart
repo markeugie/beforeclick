@@ -115,6 +115,13 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
       }
     });
 
+    _shareChannel.invokeMethod<bool>('getOnlineCheckEnabled').then((enabled) {
+      if (!mounted || enabled == null) return;
+      setState(() {
+        _onlineCheckEnabled = enabled;
+      });
+    }).catchError((_) {});
+
     _shareChannel.invokeMethod<bool>('getShareSheetPinned').then((pinned) {
       if (!mounted || pinned == null) return;
       setState(() {
@@ -236,13 +243,17 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     });
   }
 
-  void _toggleOnlineCheck() {
+  Future<void> _toggleOnlineCheck() async {
     final nextValue = !_onlineCheckEnabled;
     setState(() {
       _onlineCheckEnabled = nextValue;
     });
+    try {
+      await _shareChannel.invokeMethod<void>('setOnlineCheckEnabled', nextValue);
+    } catch (_) {}
 
     if (nextValue && !_validator.isOnlineConfigured) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -254,7 +265,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     }
 
     if (_urlController.text.trim().isNotEmpty) {
-      _inspectUrl(_urlController.text);
+      await _inspectUrl(_urlController.text);
     }
   }
 
@@ -700,31 +711,46 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               onClear: _clear,
             ),
             const SizedBox(height: 12),
-            _OnlineCheckToggleCard(
-              enabled: _onlineCheckEnabled,
-              isChecking: _isChecking,
-              onToggle: _toggleOnlineCheck,
-            ),
-            const SizedBox(height: 12),
-            _ShareSheetGuideCard(
-              isPinned: _shareSheetPinned,
-              onOpenGuide: _openOnboarding,
-              onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
-            ),
-            const SizedBox(height: 20),
-            if (_isChecking) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: const LinearProgressIndicator(minHeight: 4),
+            if (_isChecking || _result != null) ...[
+              if (_isChecking) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: const LinearProgressIndicator(minHeight: 4),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (_result != null) ...[
+                _ResultCard(
+                  result: _result!,
+                  onOpen: () => _openFinalUrl(_result!.finalUrl),
+                ),
+                const SizedBox(height: 16),
+              ],
+              _OnlineCheckToggleCard(
+                enabled: _onlineCheckEnabled,
+                isChecking: _isChecking,
+                onToggle: _toggleOnlineCheck,
               ),
-              const SizedBox(height: 16),
-            ],
-            if (_result != null) ...[
-              _ResultCard(
-                result: _result!,
-                onOpen: () => _openFinalUrl(_result!.finalUrl),
+              const SizedBox(height: 12),
+              _ShareSheetGuideCard(
+                isPinned: _shareSheetPinned,
+                onOpenGuide: _openOnboarding,
+                onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
+            ] else ...[
+              _OnlineCheckToggleCard(
+                enabled: _onlineCheckEnabled,
+                isChecking: _isChecking,
+                onToggle: _toggleOnlineCheck,
+              ),
+              const SizedBox(height: 12),
+              _ShareSheetGuideCard(
+                isPinned: _shareSheetPinned,
+                onOpenGuide: _openOnboarding,
+                onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
+              ),
+              const SizedBox(height: 20),
             ],
             _BreachToolsCard(
               checkedUrl: _result?.finalUrl,
@@ -1342,16 +1368,65 @@ class _ResultCard extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 18),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0B57D0),
-              minimumSize: const Size.fromHeight(52),
-              shape: const StadiumBorder(),
+          if (result.riskLevel == RiskLevel.high)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFC5221F),
+                side: const BorderSide(color: Color(0xFFC5221F), width: 1.5),
+                minimumSize: const Size.fromHeight(52),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: result.domain.isEmpty
+                  ? null
+                  : () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Open risky website?'),
+                          content: const Text(
+                            'BeforeClick found high-risk warning signs on this link. Opening it could expose you to scams or harmful software.',
+                          ),
+                          actions: [
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF0B57D0),
+                              ),
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(false),
+                              child: const Text('Stay Safe'),
+                            ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFFC5221F),
+                              ),
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(true),
+                              child: const Text('Open Anyway'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) {
+                        onOpen();
+                      }
+                    },
+              icon: const Icon(Icons.open_in_browser_rounded, size: 22),
+              label: const Text(
+                'Open Website Anyway',
+                style: TextStyle(fontSize: 17),
+              ),
+            )
+          else
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0B57D0),
+                minimumSize: const Size.fromHeight(52),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: result.domain.isEmpty ? null : onOpen,
+              icon: const Icon(Icons.open_in_browser_rounded, size: 22),
+              label: const Text('Open Website', style: TextStyle(fontSize: 17)),
             ),
-            onPressed: result.domain.isEmpty ? null : onOpen,
-            icon: const Icon(Icons.open_in_browser_rounded, size: 22),
-            label: const Text('Open Website', style: TextStyle(fontSize: 17)),
-          ),
         ],
       ),
     );
