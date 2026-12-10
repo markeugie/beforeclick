@@ -68,6 +68,8 @@
 	</array>
 	<key>AppGroupId</key>
 	<string>group.app.beforeclick.beforeclick</string>
+	<key>NSCameraUsageDescription</key>
+	<string>BeforeClick uses the camera to scan QR codes and check links before you open them.</string>
 	<key>CFBundleURLTypes</key>
 <array>
   <dict>

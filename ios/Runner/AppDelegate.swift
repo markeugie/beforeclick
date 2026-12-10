@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 
@@ -6,6 +7,7 @@ import UIKit
   private let appGroupId = "group.app.beforeclick.beforeclick"
   private let sharedKey = "SharedKey"
   private var shareChannel: FlutterMethodChannel?
+  private var qrChannel: FlutterMethodChannel?
   private var pendingSharedUrl: String?
 
   override func application(
@@ -34,6 +36,20 @@ import UIKit
         }
       }
       self.shareChannel = channel
+
+      let qr = FlutterMethodChannel(name: "beforeclick/qr", binaryMessenger: messenger)
+      qr.setMethodCallHandler { [weak self] call, result in
+        guard let self = self else {
+          result(nil)
+          return
+        }
+        if call.method == "scanQr" {
+          self.presentQrScanner(result: result)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
+      }
+      self.qrChannel = qr
     }
   }
 
@@ -64,6 +80,59 @@ import UIKit
     }
   }
 
+  private func presentQrScanner(result: @escaping FlutterResult) {
+    guard AVCaptureDevice.default(for: .video) != nil else {
+      result(FlutterError(code: "no_camera", message: "Camera is not available on this device.", details: nil))
+      return
+    }
+
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      openScannerViewController(result: result)
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+        DispatchQueue.main.async {
+          if granted {
+            self?.openScannerViewController(result: result)
+          } else {
+            result(FlutterError(code: "camera_denied", message: "Camera permission was denied. Enable it in Settings > Beforeclick.", details: nil))
+          }
+        }
+      }
+    case .denied, .restricted:
+      result(FlutterError(code: "camera_denied", message: "Camera permission is denied. Enable it in Settings > Beforeclick.", details: nil))
+    @unknown default:
+      result(FlutterError(code: "camera_unavailable", message: "Camera is unavailable.", details: nil))
+    }
+  }
+
+  private func openScannerViewController(result: @escaping FlutterResult) {
+    DispatchQueue.main.async {
+      guard let rootVc = self.topMostViewController() else {
+        result(FlutterError(code: "no_presenter", message: "Unable to open camera screen.", details: nil))
+        return
+      }
+      let scanner = QrScannerViewController { scanned in
+        result(scanned)
+      }
+      scanner.modalPresentationStyle = .fullScreen
+      rootVc.present(scanner, animated: true)
+    }
+  }
+
+  private func topMostViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+    let keyWindow = scenes
+      .flatMap { $0.windows }
+      .first { $0.isKeyWindow } ?? scenes.first?.windows.first
+    var current = keyWindow?.rootViewController
+    while let presented = current?.presentedViewController {
+      current = presented
+    }
+    return current
+  }
+
   private func extractSharedUrl(from url: URL) -> String? {
     let abs = url.absoluteString
     guard let range = abs.range(of: "dataUrl=") else { return nil }
@@ -82,5 +151,139 @@ import UIKit
     defaults.synchronize()
     let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
     return trimmed.isEmpty ? nil : trimmed
+  }
+}
+
+final class QrScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+  private let onResult: (String?) -> Void
+  private var captureSession: AVCaptureSession?
+  private var previewLayer: AVCaptureVideoPreviewLayer?
+  private var didFinish = false
+
+  init(onResult: @escaping (String?) -> Void) {
+    self.onResult = onResult
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+    setupCamera()
+    setupOverlay()
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    previewLayer?.frame = view.bounds
+  }
+
+  private func setupCamera() {
+    let session = AVCaptureSession()
+    guard let device = AVCaptureDevice.default(for: .video),
+          let input = try? AVCaptureDeviceInput(device: device),
+          session.canAddInput(input) else {
+      finish(with: nil)
+      return
+    }
+    session.addInput(input)
+
+    let output = AVCaptureMetadataOutput()
+    guard session.canAddOutput(output) else {
+      finish(with: nil)
+      return
+    }
+    session.addOutput(output)
+    output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+    output.metadataObjectTypes = [.qr]
+
+    let preview = AVCaptureVideoPreviewLayer(session: session)
+    preview.videoGravity = .resizeAspectFill
+    preview.frame = view.bounds
+    view.layer.addSublayer(preview)
+
+    self.captureSession = session
+    self.previewLayer = preview
+
+    DispatchQueue.global(qos: .userInitiated).async {
+      session.startRunning()
+    }
+  }
+
+  private func setupOverlay() {
+    let frameView = UIView()
+    frameView.translatesAutoresizingMaskIntoConstraints = false
+    frameView.layer.borderColor = UIColor.white.cgColor
+    frameView.layer.borderWidth = 3
+    frameView.layer.cornerRadius = 24
+    frameView.backgroundColor = .clear
+    view.addSubview(frameView)
+
+    let hintLabel = UILabel()
+    hintLabel.translatesAutoresizingMaskIntoConstraints = false
+    hintLabel.text = "Point camera at a QR code"
+    hintLabel.textColor = .white
+    hintLabel.font = .systemFont(ofSize: 18, weight: .semibold)
+    hintLabel.textAlignment = .center
+    hintLabel.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+    hintLabel.layer.cornerRadius = 14
+    hintLabel.clipsToBounds = true
+    view.addSubview(hintLabel)
+
+    let closeButton = UIButton(type: .system)
+    closeButton.translatesAutoresizingMaskIntoConstraints = false
+    closeButton.setTitle("Cancel", for: .normal)
+    closeButton.setTitleColor(.white, for: .normal)
+    closeButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+    closeButton.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+    closeButton.layer.cornerRadius = 20
+    closeButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 18, bottom: 10, right: 18)
+    closeButton.addTarget(self, action: #selector(didTapCancel), for: .touchUpInside)
+    view.addSubview(closeButton)
+
+    NSLayoutConstraint.activate([
+      frameView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      frameView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+      frameView.widthAnchor.constraint(equalToConstant: 250),
+      frameView.heightAnchor.constraint(equalToConstant: 250),
+
+      hintLabel.bottomAnchor.constraint(equalTo: frameView.topAnchor, constant: -24),
+      hintLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      hintLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 250),
+      hintLabel.heightAnchor.constraint(equalToConstant: 40),
+
+      closeButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 14),
+      closeButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
+    ])
+  }
+
+  @objc private func didTapCancel() {
+    finish(with: nil)
+  }
+
+  func metadataOutput(
+    _ output: AVCaptureMetadataOutput,
+    didOutput metadataObjects: [AVMetadataObject],
+    from connection: AVCaptureConnection
+  ) {
+    guard !didFinish,
+          let readable = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+          let value = readable.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !value.isEmpty else {
+      return
+    }
+    finish(with: value)
+  }
+
+  private func finish(with value: String?) {
+    guard !didFinish else { return }
+    didFinish = true
+    captureSession?.stopRunning()
+    dismiss(animated: true) { [onResult] in
+      onResult(value)
+    }
   }
 }
