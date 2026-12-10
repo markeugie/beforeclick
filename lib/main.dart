@@ -819,6 +819,34 @@ class _GeminiPromptComposer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                backgroundColor: onlineCheckEnabled
+                    ? const Color(0xFF137333)
+                    : const Color(0xFFE2E6EB),
+                foregroundColor: onlineCheckEnabled
+                    ? Colors.white
+                    : const Color(0xFF444746),
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: isChecking ? null : onToggleOnlineCheck,
+              icon: Icon(
+                onlineCheckEnabled
+                    ? Icons.cloud_done_rounded
+                    : Icons.cloud_off_rounded,
+                size: 18,
+              ),
+              label: Text(
+                onlineCheckEnabled ? 'Online: On' : 'Online: Off',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
           TextField(
             controller: controller,
             style: const TextStyle(fontSize: 18, color: Color(0xFF1F1F1F)),
@@ -878,30 +906,6 @@ class _GeminiPromptComposer extends StatelessWidget {
                       onPressed: isChecking ? null : onScanQr,
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
                       label: const Text('Scan QR', style: TextStyle(fontSize: 16)),
-                    ),
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: onlineCheckEnabled
-                            ? const Color(0xFF137333)
-                            : const Color(0xFFE2E6EB),
-                        foregroundColor: onlineCheckEnabled
-                            ? Colors.white
-                            : const Color(0xFF444746),
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: isChecking ? null : onToggleOnlineCheck,
-                      icon: Icon(
-                        onlineCheckEnabled
-                            ? Icons.cloud_done_rounded
-                            : Icons.cloud_off_rounded,
-                        size: 20,
-                      ),
-                      label: Text(
-                        onlineCheckEnabled ? 'Online: On' : 'Online: Off',
-                        style: const TextStyle(fontSize: 16),
-                      ),
                     ),
                   ],
                 ),
