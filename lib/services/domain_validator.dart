@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import '../config/local_secrets.dart';
+
 enum RiskLevel { safe, caution, high }
 
 class DomainValidationResult {
@@ -27,7 +29,10 @@ class DomainValidationResult {
 }
 
 class DomainValidator {
-  static const _webRiskApiKey = String.fromEnvironment('WEB_RISK_API_KEY');
+  static const _webRiskApiKey = String.fromEnvironment(
+    'WEB_RISK_API_KEY',
+    defaultValue: localWebRiskApiKey,
+  );
   static const _webRiskProxyUrl = String.fromEnvironment('WEB_RISK_PROXY_URL');
 
   bool get isOnlineConfigured =>
