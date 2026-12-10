@@ -510,44 +510,52 @@ class _GeminiPromptComposer extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF1F1F1F),
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const StadiumBorder(),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF1F1F1F),
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: isChecking ? null : onPaste,
+                      icon: const Icon(Icons.content_paste_rounded, size: 20),
+                      label: const Text('Paste', style: TextStyle(fontSize: 16)),
+                    ),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF1F1F1F),
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: isChecking ? null : onScanQr,
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                      label: const Text('Scan QR', style: TextStyle(fontSize: 16)),
+                    ),
+                  ],
                 ),
-                onPressed: isChecking ? null : onPaste,
-                icon: const Icon(Icons.content_paste_rounded, size: 20),
-                label: const Text('Paste', style: TextStyle(fontSize: 16)),
               ),
               const SizedBox(width: 8),
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF1F1F1F),
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: isChecking ? null : onScanQr,
-                icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-                label: const Text('Scan QR', style: TextStyle(fontSize: 16)),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
+              IconButton.filled(
+                tooltip: 'Check link',
+                style: IconButton.styleFrom(
                   backgroundColor: const Color(0xFF0B57D0),
                   foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  shape: const StadiumBorder(),
+                  disabledBackgroundColor: const Color(0xFFDDE3EA),
+                  disabledForegroundColor: const Color(0xFF747775),
+                  minimumSize: const Size(46, 46),
                 ),
                 onPressed: isChecking || !hasText ? null : onSubmit,
-                icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-                label: const Text('Check', style: TextStyle(fontSize: 16)),
+                icon: const Icon(Icons.arrow_upward_rounded, size: 22),
               ),
             ],
           ),
