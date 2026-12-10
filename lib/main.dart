@@ -43,6 +43,8 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
   bool _isChecking = false;
   DomainValidationResult? _result;
+  String? _lastHandledUrl;
+  DateTime? _lastHandledAt;
 
   @override
   void initState() {
@@ -82,6 +84,16 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   void _applySharedUrl(String rawUrl) {
     final shared = rawUrl.trim();
     if (shared.isEmpty) return;
+
+    final now = DateTime.now();
+    if (_lastHandledUrl == shared &&
+        _lastHandledAt != null &&
+        now.difference(_lastHandledAt!) < const Duration(seconds: 2)) {
+      return;
+    }
+    _lastHandledUrl = shared;
+    _lastHandledAt = now;
+
     _urlController.text = shared;
     _inspectUrl(shared);
   }
@@ -112,17 +124,20 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return;
 
+    final localResult = _validator.validateLocal(trimmed);
     setState(() {
-      _isChecking = true;
-      _result = null;
+      _isChecking = localResult.domain.isNotEmpty;
+      _result = localResult;
     });
 
-    final result = await _validator.validate(trimmed);
+    if (localResult.domain.isEmpty) return;
+
+    final fullResult = await _validator.validate(trimmed);
     if (!mounted) return;
 
     setState(() {
       _isChecking = false;
-      _result = result;
+      _result = fullResult;
     });
   }
 
@@ -194,19 +209,16 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               ],
             ),
             const SizedBox(height: 16),
-            if (_isChecking)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (_result != null)
+            if (_isChecking) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 12),
+            ],
+            if (_result != null)
               _ResultCard(
                 result: _result!,
                 onOpen: () => _openFinalUrl(_result!.finalUrl),
               )
-            else
+            else if (!_isChecking)
               const Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),

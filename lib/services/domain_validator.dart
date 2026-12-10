@@ -42,11 +42,8 @@ class DomainValidator {
 
   static final _ipv4Regex = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
 
-  Future<DomainValidationResult> validate(String rawInput) async {
+  DomainValidationResult validateLocal(String rawInput) {
     final trimmed = rawInput.trim();
-    final warnings = <String>[];
-    final redirectChain = <String>[];
-
     final parsed = _parseUri(trimmed);
     if (parsed == null || parsed.host.isEmpty) {
       return DomainValidationResult(
@@ -59,36 +56,69 @@ class DomainValidator {
       );
     }
 
+    return _evaluateUri(
+      originalUrl: trimmed,
+      finalUri: parsed,
+      redirectChain: [parsed.toString()],
+      networkError: null,
+    );
+  }
+
+  Future<DomainValidationResult> validate(String rawInput) async {
+    final trimmed = rawInput.trim();
+    final parsed = _parseUri(trimmed);
+    if (parsed == null || parsed.host.isEmpty) {
+      return validateLocal(trimmed);
+    }
+
     var currentUri = parsed;
-    redirectChain.add(currentUri.toString());
+    final redirectChain = <String>[currentUri.toString()];
+    String? nonWebWarning;
     String? networkError;
+
+    final stopwatch = Stopwatch()..start();
+    const totalBudget = Duration(seconds: 4);
+    const hopTimeout = Duration(seconds: 2);
 
     final client = http.Client();
     try {
       for (var i = 0; i < 5; i++) {
+        final remaining = totalBudget - stopwatch.elapsed;
+        if (remaining <= Duration.zero) {
+          networkError = 'Timed out while checking redirects.';
+          break;
+        }
+        final timeout = remaining < hopTimeout ? remaining : hopTimeout;
+
         final request = http.Request('HEAD', currentUri)
           ..followRedirects = false;
-        var streamed = await client
-            .send(request)
-            .timeout(const Duration(seconds: 6));
+        var streamed = await client.send(request).timeout(timeout);
 
         if (streamed.statusCode == 405 || streamed.statusCode == 501) {
           await streamed.stream.drain<void>();
+          final getRemaining = totalBudget - stopwatch.elapsed;
+          if (getRemaining <= Duration.zero) {
+            networkError = 'Timed out while checking redirects.';
+            break;
+          }
           final getRequest = http.Request('GET', currentUri)
             ..followRedirects = false;
-          streamed = await client
-              .send(getRequest)
-              .timeout(const Duration(seconds: 6));
+          streamed = await client.send(getRequest).timeout(
+                getRemaining < hopTimeout ? getRemaining : hopTimeout,
+              );
         }
 
         final location = streamed.headers['location'];
         final status = streamed.statusCode;
         await streamed.stream.drain<void>();
 
-        if (status >= 300 && status < 400 && location != null && location.isNotEmpty) {
+        if (status >= 300 &&
+            status < 400 &&
+            location != null &&
+            location.isNotEmpty) {
           final nextUri = currentUri.resolve(location);
           if (nextUri.scheme != 'http' && nextUri.scheme != 'https') {
-            warnings.add('Redirects to non-web scheme: ${nextUri.scheme}');
+            nonWebWarning = 'Redirects to non-web scheme: ${nextUri.scheme}';
             break;
           }
           currentUri = nextUri;
@@ -105,7 +135,27 @@ class DomainValidator {
       client.close();
     }
 
-    final finalUri = currentUri;
+    return _evaluateUri(
+      originalUrl: trimmed,
+      finalUri: currentUri,
+      redirectChain: redirectChain,
+      networkError: networkError,
+      extraWarning: nonWebWarning,
+    );
+  }
+
+  DomainValidationResult _evaluateUri({
+    required String originalUrl,
+    required Uri finalUri,
+    required List<String> redirectChain,
+    required String? networkError,
+    String? extraWarning,
+  }) {
+    final warnings = <String>[];
+    if (extraWarning != null) {
+      warnings.add(extraWarning);
+    }
+
     final host = finalUri.host.toLowerCase();
 
     if (finalUri.scheme != 'https') {
@@ -113,7 +163,9 @@ class DomainValidator {
     }
 
     if (finalUri.userInfo.isNotEmpty) {
-      warnings.add('URL contains embedded credentials (@), a common phishing trick.');
+      warnings.add(
+        'URL contains embedded credentials (@), a common phishing trick.',
+      );
     }
 
     if (_ipv4Regex.hasMatch(host) || host.contains(':')) {
@@ -121,20 +173,28 @@ class DomainValidator {
     }
 
     if (host.contains('xn--')) {
-      warnings.add('Uses Punycode (xn--), which can disguise lookalike characters.');
+      warnings.add(
+        'Uses Punycode (xn--), which can disguise lookalike characters.',
+      );
     }
 
     final labels = host.split('.').where((part) => part.isNotEmpty).toList();
     if (labels.length > 4) {
-      warnings.add('Unusually deep subdomain structure (${labels.length} levels).');
+      warnings.add(
+        'Unusually deep subdomain structure (${labels.length} levels).',
+      );
     }
 
     if (labels.isNotEmpty && _highRiskTlds.contains(labels.last)) {
-      warnings.add('Uses a frequently abused top-level domain (.${labels.last}).');
+      warnings.add(
+        'Uses a frequently abused top-level domain (.${labels.last}).',
+      );
     }
 
     if (redirectChain.length > 1) {
-      warnings.add('Redirected ${redirectChain.length - 1} time(s) to $host.');
+      warnings.add(
+        'Redirected ${redirectChain.length - 1} time(s) to $host.',
+      );
     }
 
     final RiskLevel riskLevel;
@@ -149,7 +209,7 @@ class DomainValidator {
     }
 
     return DomainValidationResult(
-      originalUrl: trimmed,
+      originalUrl: originalUrl,
       finalUrl: finalUri.toString(),
       domain: host,
       riskLevel: riskLevel,
