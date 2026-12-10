@@ -86,6 +86,28 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     _inspectUrl(shared);
   }
 
+  Future<void> _pasteAndInspect() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Clipboard is empty.')),
+      );
+      return;
+    }
+    _urlController.text = text;
+    await _inspectUrl(text);
+  }
+
+  void _clear() {
+    _urlController.clear();
+    setState(() {
+      _isChecking = false;
+      _result = null;
+    });
+  }
+
   Future<void> _inspectUrl(String rawUrl) async {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return;
@@ -122,48 +144,88 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('BeforeClick'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _urlController,
-            decoration: InputDecoration(
-              labelText: 'Shared or pasted URL',
-              hintText: 'https://example.com',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.search),
-                onPressed: () => _inspectUrl(_urlController.text),
-              ),
-            ),
-            keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.go,
-            onSubmitted: _inspectUrl,
-          ),
-          const SizedBox(height: 16),
-          if (_isChecking)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (_result != null)
-            _ResultCard(
-              result: _result!,
-              onOpen: () => _openFinalUrl(_result!.finalUrl),
-            )
-          else
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Share a link from Safari or paste a URL above to inspect its domain and redirects before opening.',
-                ),
-              ),
+        actions: [
+          if (_urlController.text.isNotEmpty || _result != null)
+            IconButton(
+              tooltip: 'Clear',
+              icon: const Icon(Icons.clear),
+              onPressed: _clear,
             ),
         ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              controller: _urlController,
+              decoration: InputDecoration(
+                labelText: 'Shared or pasted URL',
+                hintText: 'https://example.com',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: () => _inspectUrl(_urlController.text),
+                ),
+              ),
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.go,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: _inspectUrl,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _isChecking
+                        ? null
+                        : () => _inspectUrl(_urlController.text),
+                    icon: const Icon(Icons.shield_outlined),
+                    label: const Text('Check URL'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _isChecking ? null : _pasteAndInspect,
+                  icon: const Icon(Icons.content_paste),
+                  label: const Text('Paste'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_isChecking)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (_result != null)
+              _ResultCard(
+                result: _result!,
+                onOpen: () => _openFinalUrl(_result!.finalUrl),
+              )
+            else
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.link, size: 28),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Share a link from Safari, or paste/type a URL above to check its domain and redirects before opening.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
