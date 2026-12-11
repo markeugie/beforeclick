@@ -1893,12 +1893,12 @@ class _TipJarCard extends StatelessWidget {
             (
               id: 'beforeclick_tip_coffee',
               label: 'Coffee',
-              price: '\$2.99',
+              price: '\$5.99',
             ),
             (
               id: 'beforeclick_tip_lunch',
               label: 'Supporter',
-              price: '\$7.99',
+              price: '\$9.99',
             ),
           ];
 
