@@ -173,9 +173,12 @@ class DomainValidator {
         }
       }
     } on TimeoutException {
-      networkError = 'Timed out while checking redirects.';
+      networkError =
+          'This website took too long to respond, so we could not follow any hidden redirects.';
     } catch (e) {
-      networkError = 'Could not reach host ($e).';
+      debugPrint('[Validator] host unreachable: $e');
+      networkError =
+          'This website could not be reached right now — it may be offline, expired, or blocked.';
     } finally {
       client.close();
     }
@@ -327,13 +330,13 @@ class DomainValidator {
       debugPrint('[WebRisk] url=$targetUrl error=timeout');
       return (
         threats: const <String>[],
-        error: 'Google Web Risk check timed out.',
+        error: 'Google Web Risk took too long to respond.',
       );
     } catch (e) {
       debugPrint('[WebRisk] url=$targetUrl error=$e');
       return (
         threats: const <String>[],
-        error: 'Google Web Risk check error ($e).',
+        error: 'Could not reach Google Web Risk right now.',
       );
     }
   }

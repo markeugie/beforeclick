@@ -237,7 +237,8 @@ import UIKit
         result(FlutterError(code: "no_presenter", message: "Unable to open share sheet.", details: nil))
         return
       }
-      let shareText = "Check suspicious links and QR codes before you tap with LinkSniff!"
+      let shareText =
+        "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!"
       let items: [Any] = [
         shareText,
         URL(string: "https://github.com/markeugie/beforeclick")!,

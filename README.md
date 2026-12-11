@@ -22,4 +22,4 @@ When **Online Safety Check** is switched on, LinkSniff additionally queries:
 - `dart:core` (`Uri` class)
 - `package:http`
 
-*Independent app built with the help of Gemini AI assistant.*
+*Built with Gemini AI.*

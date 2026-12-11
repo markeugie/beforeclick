@@ -607,7 +607,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                     SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        'Independent app built with the help of Gemini AI assistant.',
+                        'Built with Gemini AI',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13,
@@ -683,7 +683,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 size: 18,
                 color: colorScheme.primary,
               ),
-              label: const Text('Share'),
+              label: const Text('Share Safety'),
               backgroundColor: colorScheme.surfaceContainerHighest,
               side: BorderSide.none,
               shape: const StadiumBorder(),
@@ -724,6 +724,12 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               onClear: _clear,
             ),
             const SizedBox(height: 12),
+            _OnlineCheckToggleCard(
+              enabled: _onlineCheckEnabled,
+              isChecking: _isChecking,
+              onToggle: _toggleOnlineCheck,
+            ),
+            const SizedBox(height: 12),
             if (_isChecking || _result != null) ...[
               if (_isChecking) ...[
                 ClipRRect(
@@ -739,32 +745,13 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 ),
                 const SizedBox(height: 16),
               ],
-              _OnlineCheckToggleCard(
-                enabled: _onlineCheckEnabled,
-                isChecking: _isChecking,
-                onToggle: _toggleOnlineCheck,
-              ),
-              const SizedBox(height: 12),
-              _ShareSheetGuideCard(
-                isPinned: _shareSheetPinned,
-                onOpenGuide: _openOnboarding,
-                onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
-              ),
-              const SizedBox(height: 20),
-            ] else ...[
-              _OnlineCheckToggleCard(
-                enabled: _onlineCheckEnabled,
-                isChecking: _isChecking,
-                onToggle: _toggleOnlineCheck,
-              ),
-              const SizedBox(height: 12),
-              _ShareSheetGuideCard(
-                isPinned: _shareSheetPinned,
-                onOpenGuide: _openOnboarding,
-                onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
-              ),
-              const SizedBox(height: 20),
             ],
+            _ShareSheetGuideCard(
+              isPinned: _shareSheetPinned,
+              onOpenGuide: _openOnboarding,
+              onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
+            ),
+            const SizedBox(height: 20),
             _BreachToolsCard(
               checkedUrl: _result?.finalUrl,
               onOpenUrl: _openFinalUrl,
@@ -787,7 +774,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'Built with the help of Gemini AI assistant',
+                    'Built with Gemini AI',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -1505,11 +1492,32 @@ class _ResultCard extends StatelessWidget {
           ],
           if (result.networkError != null) ...[
             const SizedBox(height: 12),
-            Text(
-              result.networkError!,
-              style: const TextStyle(
-                fontSize: 15,
-                color: Color(0xFFB06000),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F4F9),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: Color(0xFF444746),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      result.networkError!,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: Color(0xFF444746),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
