@@ -51,6 +51,12 @@ import UIKit
           let enabled = call.arguments as? Bool ?? false
           UserDefaults.standard.set(enabled, forKey: "onlineCheckEnabled")
           result(nil)
+        } else if call.method == "getScanLogs" {
+          result(UserDefaults.standard.string(forKey: "scanLogs"))
+        } else if call.method == "saveScanLogs" {
+          let payload = call.arguments as? String ?? "[]"
+          UserDefaults.standard.set(payload, forKey: "scanLogs")
+          result(nil)
         } else {
           result(FlutterMethodNotImplemented)
         }

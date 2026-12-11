@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -101,6 +102,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   bool _shareSheetPinned = false;
   bool _tipInProgress = false;
   List<({String id, String label, String price})> _tipProducts = const [];
+  List<_ScanLogEntry> _scanLogs = const [];
   DomainValidationResult? _result;
   String? _lastHandledUrl;
   DateTime? _lastHandledAt;
@@ -110,6 +112,63 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     super.initState();
     _initSharingIntent();
     _loadTipProducts();
+    _loadScanLogs();
+  }
+
+  Future<void> _loadScanLogs() async {
+    try {
+      final raw = await _shareChannel.invokeMethod<String>('getScanLogs');
+      if (!mounted || raw == null || raw.trim().isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final parsed = decoded
+          .map(_ScanLogEntry.fromJson)
+          .whereType<_ScanLogEntry>()
+          .toList(growable: false);
+      setState(() {
+        _scanLogs = parsed;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveScanLogs(List<_ScanLogEntry> logs) async {
+    try {
+      final encoded = jsonEncode(logs.map((e) => e.toJson()).toList());
+      await _shareChannel.invokeMethod<void>('saveScanLogs', encoded);
+    } catch (_) {}
+  }
+
+  void _recordScanLog(DomainValidationResult result) {
+    final entry = _ScanLogEntry(
+      url: result.finalUrl,
+      domain: result.domain,
+      riskLevel: result.riskLevel,
+      opened: false,
+      scannedAt: DateTime.now(),
+    );
+    final updated = [entry, ..._scanLogs].take(20).toList(growable: false);
+    setState(() {
+      _scanLogs = updated;
+    });
+    _saveScanLogs(updated);
+  }
+
+  void _markLogOpened(String url) {
+    final index = _scanLogs.indexWhere((e) => e.url == url && !e.opened);
+    if (index == -1) return;
+    final updated = List<_ScanLogEntry>.from(_scanLogs);
+    updated[index] = updated[index].copyWith(opened: true);
+    setState(() {
+      _scanLogs = updated;
+    });
+    _saveScanLogs(updated);
+  }
+
+  void _clearScanLogs() {
+    setState(() {
+      _scanLogs = const [];
+    });
+    _saveScanLogs(const []);
   }
 
   Future<void> _loadTipProducts() async {
@@ -364,6 +423,12 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
       _isChecking = false;
       _result = fullResult;
     });
+    _recordScanLog(fullResult);
+  }
+
+  Future<void> _openCheckedUrl(String url) async {
+    _markLogOpened(url);
+    await _openFinalUrl(url);
   }
 
   Future<void> _openFinalUrl(String url) async {
@@ -409,40 +474,33 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   }
 
   void _showHowItWorksSheet(BuildContext context) {
-    final simpleSteps = [
+    final steps = [
       (
         number: '1',
-        title: 'Spots look-alike tricks',
+        title: 'Spots tricks',
         description:
-            'Checks the link for sneaky misspellings, fake brand names (like banks, AusPost, or myGov), and hidden links tucked inside a web address.',
+            'Flags fake brand names, look-alikes, and hidden redirects.',
         icon: Icons.spellcheck_rounded,
       ),
       (
         number: '2',
-        title: 'Follows shortcuts & cleans tracking',
+        title: 'Cleans & checks HTTPS',
         description:
-            'Safely checks where short links (like bit.ly) really lead without loading the page, and strips extra tracking tags so you can copy a cleaner link.',
-        icon: Icons.alt_route_rounded,
-      ),
-      (
-        number: '3',
-        title: "Checks the website's lock (HTTPS)",
-        description:
-            "Verifies that the website's security certificate is valid and not expired before you visit.",
+            'Follows short links, removes tracking tags, and verifies the lock.',
         icon: Icons.lock_outline_rounded,
       ),
       (
-        number: '4',
-        title: 'Optional Online Safety Check',
+        number: '3',
+        title: 'Optional online scan',
         description:
-            'When switched on, checks Google Web Risk for scams, URLhaus for harmful downloads, and how recently the website was created.',
+            'When on, checks Web Risk, URLhaus, and domain age.',
         icon: Icons.cloud_done_outlined,
       ),
       (
-        number: '5',
-        title: 'Lets you decide',
+        number: '4',
+        title: 'You decide',
         description:
-            'Shows the real website name and any warning signs first, with an extra confirmation before opening high-risk sites.',
+            'Shows the real site first and warns before opening risky links.',
         icon: Icons.verified_user_outlined,
       ),
     ];
@@ -458,9 +516,9 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
       builder: (sheetContext) {
         return DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.78,
-          minChildSize: 0.5,
-          maxChildSize: 0.92,
+          initialChildSize: 0.62,
+          minChildSize: 0.45,
+          maxChildSize: 0.85,
           builder: (_, scrollController) {
             return ListView(
               controller: scrollController,
@@ -476,20 +534,20 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     const Icon(
                       Icons.info_outline_rounded,
                       color: Color(0xFF0B57D0),
-                      size: 28,
+                      size: 26,
                     ),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'How LinkSniff checks links',
+                        'How LinkSniff works',
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: 21,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF1F1F1F),
                         ),
@@ -502,46 +560,29 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F0FE),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: const Text(
-                    'Think of LinkSniff like a friendly guard dog at your front door. Before you open the door to a stranger, it sniffs out the link first.',
-                    style: TextStyle(
-                      fontSize: 17,
-                      height: 1.45,
-                      color: Color(0xFF1F1F1F),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 6),
                 const Text(
-                  'In simple words',
+                  'LinkSniff checks links before you tap them.',
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F1F1F),
+                    fontSize: 16,
+                    color: Color(0xFF444746),
                   ),
                 ),
-                const SizedBox(height: 10),
-                for (final step in simpleSteps)
+                const SizedBox(height: 14),
+                for (final step in steps)
                   Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF0F4F9),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 28,
+                          height: 28,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(
                             color: Color(0xFF0B57D0),
@@ -550,7 +591,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                           child: Text(
                             step.number,
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
@@ -567,7 +608,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                                     child: Text(
                                       step.title,
                                       style: const TextStyle(
-                                        fontSize: 17,
+                                        fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                         color: Color(0xFF1F1F1F),
                                       ),
@@ -575,17 +616,17 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                                   ),
                                   Icon(
                                     step.icon,
-                                    size: 20,
+                                    size: 18,
                                     color: const Color(0xFF0B57D0),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 2),
                               Text(
                                 step.description,
                                 style: const TextStyle(
-                                  fontSize: 16,
-                                  height: 1.45,
+                                  fontSize: 15,
+                                  height: 1.35,
                                   color: Color(0xFF444746),
                                 ),
                               ),
@@ -595,37 +636,15 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                       ],
                     ),
                   ),
-                const SizedBox(height: 6),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 16,
-                      color: Color(0xFF0B57D0),
-                    ),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Built with Gemini AI',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF444746),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF0B57D0),
-                    minimumSize: const Size.fromHeight(52),
+                    minimumSize: const Size.fromHeight(50),
                     shape: const StadiumBorder(),
                   ),
                   onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: const Text('Got it', style: TextStyle(fontSize: 17)),
+                  child: const Text('Got it', style: TextStyle(fontSize: 16)),
                 ),
               ],
             );
@@ -683,7 +702,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 size: 18,
                 color: colorScheme.primary,
               ),
-              label: const Text('Share Safety'),
+              label: const Text('Share'),
               backgroundColor: colorScheme.surfaceContainerHighest,
               side: BorderSide.none,
               shape: const StadiumBorder(),
@@ -692,17 +711,14 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: () => _showHowItWorksSheet(context),
+        tooltip: 'How it works',
         backgroundColor: const Color(0xFF0B57D0),
         foregroundColor: Colors.white,
         elevation: 2,
-        shape: const StadiumBorder(),
-        icon: const Icon(Icons.info_outline_rounded),
-        label: const Text(
-          'How it works',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
+        shape: const CircleBorder(),
+        child: const Icon(Icons.info_outline_rounded, size: 26),
       ),
       body: SafeArea(
         child: ListView(
@@ -741,7 +757,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               if (_result != null) ...[
                 _ResultCard(
                   result: _result!,
-                  onOpen: () => _openFinalUrl(_result!.finalUrl),
+                  onOpen: () => _openCheckedUrl(_result!.finalUrl),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -761,6 +777,11 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               products: _tipProducts,
               isBusy: _tipInProgress,
               onSelectTip: _purchaseTip,
+            ),
+            const SizedBox(height: 16),
+            _ScanLogsCard(
+              logs: _scanLogs,
+              onClear: _clearScanLogs,
             ),
             const SizedBox(height: 18),
             const Row(
@@ -2127,6 +2148,270 @@ class ShareSheetOnboardingPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ScanLogEntry {
+  const _ScanLogEntry({
+    required this.url,
+    required this.domain,
+    required this.riskLevel,
+    required this.opened,
+    required this.scannedAt,
+  });
+
+  final String url;
+  final String domain;
+  final RiskLevel riskLevel;
+  final bool opened;
+  final DateTime scannedAt;
+
+  _ScanLogEntry copyWith({bool? opened}) {
+    return _ScanLogEntry(
+      url: url,
+      domain: domain,
+      riskLevel: riskLevel,
+      opened: opened ?? this.opened,
+      scannedAt: scannedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'url': url,
+        'domain': domain,
+        'riskLevel': riskLevel.name,
+        'opened': opened,
+        'scannedAt': scannedAt.toIso8601String(),
+      };
+
+  static _ScanLogEntry? fromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    final url = raw['url']?.toString() ?? '';
+    if (url.isEmpty) return null;
+    final riskName = raw['riskLevel']?.toString() ?? 'caution';
+    final risk = RiskLevel.values.firstWhere(
+      (r) => r.name == riskName,
+      orElse: () => RiskLevel.caution,
+    );
+    final scannedAt = DateTime.tryParse(raw['scannedAt']?.toString() ?? '') ??
+        DateTime.now();
+    return _ScanLogEntry(
+      url: url,
+      domain: raw['domain']?.toString() ?? '',
+      riskLevel: risk,
+      opened: raw['opened'] == true,
+      scannedAt: scannedAt,
+    );
+  }
+}
+
+class _ScanLogsCard extends StatelessWidget {
+  const _ScanLogsCard({
+    required this.logs,
+    required this.onClear,
+  });
+
+  final List<_ScanLogEntry> logs;
+  final VoidCallback onClear;
+
+  String _formatTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${dt.day} ${months[dt.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F4F9),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.history_rounded,
+                size: 20,
+                color: Color(0xFF0B57D0),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Scan Logs',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1F1F1F),
+                  ),
+                ),
+              ),
+              if (logs.isNotEmpty)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF0B57D0),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 32),
+                  ),
+                  onPressed: onClear,
+                  child: const Text(
+                    'Clear',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
+          if (logs.isEmpty) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'No links scanned yet.',
+              style: TextStyle(
+                fontSize: 14,
+                color: Color(0xFF444746),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+            for (var i = 0; i < logs.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _buildLogRow(logs[i]),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogRow(_ScanLogEntry entry) {
+    final (riskLabel, riskColor, riskBg, riskIcon) = switch (entry.riskLevel) {
+      RiskLevel.safe => (
+          'Looks Safe',
+          const Color(0xFF137333),
+          const Color(0xFFE6F4EA),
+          Icons.verified_user_rounded,
+        ),
+      RiskLevel.caution => (
+          'Be Careful',
+          const Color(0xFFB06000),
+          const Color(0xFFFEF7E0),
+          Icons.warning_amber_rounded,
+        ),
+      RiskLevel.high => (
+          'High Risk',
+          const Color(0xFFC5221F),
+          const Color(0xFFFCE8E6),
+          Icons.gpp_bad_rounded,
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(riskIcon, size: 18, color: riskColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  entry.domain.isNotEmpty ? entry.domain : entry.url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1F1F1F),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _formatTime(entry.scannedAt),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF747775),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            entry.url,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF444746),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: riskBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  riskLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: riskColor,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: entry.opened
+                      ? const Color(0xFFE8F0FE)
+                      : const Color(0xFFF0F4F9),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  entry.opened ? 'Opened' : 'Not opened',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: entry.opened
+                        ? const Color(0xFF0B57D0)
+                        : const Color(0xFF444746),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
