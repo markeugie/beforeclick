@@ -95,6 +95,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
   final _validator = DomainValidator();
   final _urlController = TextEditingController();
+  final _scrollController = ScrollController();
   StreamSubscription<List<SharedMediaFile>>? _mediaSub;
 
   bool _isChecking = false;
@@ -298,6 +299,15 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
 
     _urlController.text = shared;
     _inspectUrl(shared);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   Future<void> _pasteAndInspect() async {
@@ -658,6 +668,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   void dispose() {
     _mediaSub?.cancel();
     _urlController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -722,6 +733,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
       ),
       body: SafeArea(
         child: ListView(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
           children: [
             if (_result == null && !_isChecking) ...[
@@ -1193,7 +1205,7 @@ class _ResultCard extends StatelessWidget {
           Icons.verified_user_rounded,
         ),
       RiskLevel.caution => (
-          'Be Careful',
+          'Low Risk — Use Caution',
           const Color(0xFFB06000),
           const Color(0xFFFEF7E0),
           Icons.warning_amber_rounded,
@@ -2312,7 +2324,7 @@ class _ScanLogsCard extends StatelessWidget {
           Icons.verified_user_rounded,
         ),
       RiskLevel.caution => (
-          'Be Careful',
+          'Use Caution',
           const Color(0xFFB06000),
           const Color(0xFFFEF7E0),
           Icons.warning_amber_rounded,
