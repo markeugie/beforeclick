@@ -817,7 +817,7 @@ class _GeminiGreetingHeader extends StatelessWidget {
             colors: [Color(0xFF1A73E8), Color(0xFF6366F1)],
           ).createShader(bounds),
           child: const Text(
-            'Check before you tap',
+            'Sniff out phishy links',
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w600,
@@ -829,7 +829,7 @@ class _GeminiGreetingHeader extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Paste, scan a QR code, or share directly from Messages and Safari.',
+          'Paste, scan a QR code, or share straight from any message or browser.',
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
