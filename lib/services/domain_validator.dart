@@ -57,6 +57,7 @@ class DomainValidator {
     'URLHAUS_AUTH_KEY',
     defaultValue: localUrlhausAuthKey,
   );
+  static const _urlhausProxyUrl = String.fromEnvironment('URLHAUS_PROXY_URL');
 
   static const _enableGeminiSummary = false;
 
@@ -111,6 +112,10 @@ class DomainValidator {
     bool checkOnline = false,
   }) async {
     final trimmed = rawInput.trim();
+    if (!checkOnline) {
+      return validateLocal(trimmed);
+    }
+
     final parsed = _parseUri(trimmed);
     if (parsed == null || parsed.host.isEmpty) {
       return validateLocal(trimmed);
@@ -443,11 +448,18 @@ class DomainValidator {
   Future<({bool checked, String? threat})> _checkUrlhaus(
     String targetUrl,
   ) async {
-    final endpoint = Uri.https('urlhaus-api.abuse.ch', '/v1/url/');
-    final authKey = _urlhausAuthKey.replaceAll('"', '').trim();
-    final headers = <String, String>{
-      if (authKey.isNotEmpty) 'Auth-Key': authKey,
-    };
+    final Uri endpoint;
+    final Map<String, String> headers;
+    if (_urlhausProxyUrl.trim().isNotEmpty) {
+      endpoint = Uri.parse(_urlhausProxyUrl.trim());
+      headers = const {};
+    } else {
+      endpoint = Uri.https('urlhaus-api.abuse.ch', '/v1/url/');
+      final authKey = _urlhausAuthKey.replaceAll('"', '').trim();
+      headers = <String, String>{
+        if (authKey.isNotEmpty) 'Auth-Key': authKey,
+      };
+    }
 
     try {
       final response = await http
