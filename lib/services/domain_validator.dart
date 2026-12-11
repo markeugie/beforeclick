@@ -195,7 +195,7 @@ class DomainValidator {
       domainRegisteredAt: domainRegisteredAt,
     );
 
-    if (checkOnline && isGeminiConfigured) {
+    if (checkOnline && isGeminiConfigured && baseResult.warnings.isNotEmpty) {
       final aiExplanation = await _generatePlainEnglishExplanation(baseResult);
       if (aiExplanation != null && aiExplanation.isNotEmpty) {
         return DomainValidationResult(
@@ -521,7 +521,7 @@ class DomainValidator {
       if (apiKey.isEmpty) return null;
       endpoint = Uri.https(
         'generativelanguage.googleapis.com',
-        '/v1beta/models/gemini-2.5-flash:generateContent',
+        '/v1beta/models/gemini-3.1-flash-lite:generateContent',
         {'key': apiKey},
       );
     }
@@ -562,8 +562,7 @@ Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings
                 },
               ],
               'generationConfig': {
-                'temperature': 0.2,
-                'maxOutputTokens': 140,
+                'maxOutputTokens': 180,
               },
             }),
           )
