@@ -669,7 +669,29 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: Color(0xFF0B57D0),
+                    ),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Independent app built with the help of Gemini AI assistant.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF444746),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF0B57D0),
@@ -834,6 +856,28 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
               products: _tipProducts,
               isBusy: _tipInProgress,
               onSelectTip: _purchaseTip,
+            ),
+            const SizedBox(height: 18),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 16,
+                  color: Color(0xFF0B57D0),
+                ),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Built with the help of Gemini AI assistant',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF444746),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
