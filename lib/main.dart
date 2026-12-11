@@ -90,6 +90,7 @@ class LinkInspectorPage extends StatefulWidget {
 class _LinkInspectorPageState extends State<LinkInspectorPage> {
   static const _shareChannel = MethodChannel('beforeclick/share');
   static const _qrChannel = MethodChannel('beforeclick/qr');
+  static const _tipsChannel = MethodChannel('beforeclick/tips');
 
   final _validator = DomainValidator();
   final _urlController = TextEditingController();
@@ -98,6 +99,8 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   bool _isChecking = false;
   bool _onlineCheckEnabled = false;
   bool _shareSheetPinned = false;
+  bool _tipInProgress = false;
+  List<({String id, String label, String price})> _tipProducts = const [];
   DomainValidationResult? _result;
   String? _lastHandledUrl;
   DateTime? _lastHandledAt;
@@ -106,6 +109,76 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
   void initState() {
     super.initState();
     _initSharingIntent();
+    _loadTipProducts();
+  }
+
+  Future<void> _loadTipProducts() async {
+    try {
+      final raw = await _tipsChannel.invokeListMethod<dynamic>('loadProducts');
+      if (!mounted || raw == null) return;
+      final parsed = <({String id, String label, String price})>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final id = item['id']?.toString() ?? '';
+          final label = item['displayName']?.toString() ?? '';
+          final price = item['displayPrice']?.toString() ?? '';
+          if (id.isNotEmpty && price.isNotEmpty) {
+            parsed.add((id: id, label: label.isEmpty ? 'Tip' : label, price: price));
+          }
+        }
+      }
+      if (parsed.isNotEmpty) {
+        setState(() {
+          _tipProducts = parsed;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _purchaseTip(String productId) async {
+    if (_tipInProgress) return;
+    setState(() {
+      _tipInProgress = true;
+    });
+
+    try {
+      final status = await _tipsChannel.invokeMethod<String>(
+        'purchaseTip',
+        {'productId': productId},
+      );
+      if (!mounted) return;
+      final message = switch (status) {
+        'purchased' => 'Thank you so much for supporting BeforeClick!',
+        'pending' => 'Your tip is pending approval.',
+        'not_found' =>
+          'Tip Jar is ready — add $productId in App Store Connect (or a StoreKit config in Xcode) to test.',
+        'cancelled' => null,
+        _ => 'Could not complete tip right now.',
+      };
+      if (message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message, style: const TextStyle(fontSize: 15)),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tip Jar is available on iPhone.',
+            style: TextStyle(fontSize: 15),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _tipInProgress = false;
+        });
+      }
+    }
   }
 
   void _initSharingIntent() {
@@ -755,6 +828,12 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
             _BreachToolsCard(
               checkedUrl: _result?.finalUrl,
               onOpenUrl: _openFinalUrl,
+            ),
+            const SizedBox(height: 16),
+            _TipJarCard(
+              products: _tipProducts,
+              isBusy: _tipInProgress,
+              onSelectTip: _purchaseTip,
             ),
           ],
         ),
@@ -1797,6 +1876,104 @@ class _BreachToolsCard extends StatelessWidget {
               onTap: () => onOpenUrl(tools[i].url),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TipJarCard extends StatelessWidget {
+  const _TipJarCard({
+    required this.products,
+    required this.isBusy,
+    required this.onSelectTip,
+  });
+
+  final List<({String id, String label, String price})> products;
+  final bool isBusy;
+  final Future<void> Function(String productId) onSelectTip;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = products.isNotEmpty
+        ? products
+        : const [
+            (
+              id: 'beforeclick_tip_coffee',
+              label: 'Buy a Coffee',
+              price: '\$2.99',
+            ),
+            (
+              id: 'beforeclick_tip_lunch',
+              label: 'Supporter Tip',
+              price: '\$7.99',
+            ),
+          ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF7E0),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.coffee_rounded, size: 24, color: Color(0xFFB06000)),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Support BeforeClick',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1F1F1F),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Free with no ads. If BeforeClick helped keep you safe, you can leave a small tip.',
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: Color(0xFF444746),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final item in items)
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF1F1F1F),
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: isBusy ? null : () => onSelectTip(item.id),
+                  icon: const Icon(
+                    Icons.favorite_outline_rounded,
+                    size: 18,
+                    color: Color(0xFFB06000),
+                  ),
+                  label: Text(
+                    '${item.label} • ${item.price}',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

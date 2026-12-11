@@ -1,13 +1,16 @@
 import AVFoundation
 import Flutter
+import StoreKit
 import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let appGroupId = "group.app.beforeclick.beforeclick"
   private let sharedKey = "SharedKey"
+  private let tipProductIds = ["beforeclick_tip_coffee", "beforeclick_tip_lunch"]
   private var shareChannel: FlutterMethodChannel?
   private var qrChannel: FlutterMethodChannel?
+  private var tipsChannel: FlutterMethodChannel?
   private var pendingSharedUrl: String?
 
   override func application(
@@ -67,6 +70,25 @@ import UIKit
         }
       }
       self.qrChannel = qr
+
+      let tips = FlutterMethodChannel(name: "beforeclick/tips", binaryMessenger: messenger)
+      tips.setMethodCallHandler { [weak self] call, result in
+        guard let self = self else {
+          result(nil)
+          return
+        }
+        if call.method == "loadProducts" {
+          self.loadTipProducts(result: result)
+        } else if call.method == "purchaseTip",
+                  let args = call.arguments as? [String: Any],
+                  let productId = args["productId"] as? String {
+          self.purchaseTip(productId: productId, result: result)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
+      }
+      self.tipsChannel = tips
+      self.listenForTipTransactions()
     }
   }
 
@@ -94,6 +116,78 @@ import UIKit
       guard let self = self, let channel = self.shareChannel else { return }
       channel.invokeMethod("onSharedUrl", arguments: extracted)
       self.pendingSharedUrl = nil
+    }
+  }
+
+  private func listenForTipTransactions() {
+    guard #available(iOS 15.0, *) else { return }
+    Task.detached {
+      for await result in Transaction.updates {
+        if case .verified(let transaction) = result {
+          await transaction.finish()
+        }
+      }
+    }
+  }
+
+  private func loadTipProducts(result: @escaping FlutterResult) {
+    guard #available(iOS 15.0, *) else {
+      result([])
+      return
+    }
+    Task {
+      do {
+        let products = try await Product.products(for: tipProductIds)
+          .sorted { $0.price < $1.price }
+        let payload: [[String: String]] = products.map { product in
+          [
+            "id": product.id,
+            "displayName": product.displayName,
+            "displayPrice": product.displayPrice,
+          ]
+        }
+        DispatchQueue.main.async {
+          result(payload)
+        }
+      } catch {
+        DispatchQueue.main.async {
+          result([])
+        }
+      }
+    }
+  }
+
+  private func purchaseTip(productId: String, result: @escaping FlutterResult) {
+    guard #available(iOS 15.0, *) else {
+      result("unsupported")
+      return
+    }
+    Task {
+      do {
+        let products = try await Product.products(for: [productId])
+        guard let product = products.first else {
+          DispatchQueue.main.async { result("not_found") }
+          return
+        }
+        let purchaseResult = try await product.purchase()
+        switch purchaseResult {
+        case .success(let verification):
+          if case .verified(let transaction) = verification {
+            await transaction.finish()
+            DispatchQueue.main.async { result("purchased") }
+          } else {
+            DispatchQueue.main.async { result("unverified") }
+          }
+        case .userCancelled:
+          DispatchQueue.main.async { result("cancelled") }
+        case .pending:
+          DispatchQueue.main.async { result("pending") }
+        @unknown default:
+          DispatchQueue.main.async { result("failed") }
+        }
+      } catch {
+        DispatchQueue.main.async { result("failed") }
+      }
     }
   }
 
