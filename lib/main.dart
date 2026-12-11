@@ -1778,24 +1778,33 @@ class _BreachToolsCard extends StatelessWidget {
       ),
     ];
 
+    const shortLabels = [
+      'Cyber.gov.au',
+      'Email Breach',
+      'Passwords',
+      'Mozilla Monitor',
+      'Safe Browsing',
+      'VirusTotal',
+    ];
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
         color: const Color(0xFFF0F4F9),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.security_rounded, size: 24, color: Color(0xFF0B57D0)),
-              SizedBox(width: 10),
+              Icon(Icons.security_rounded, size: 20, color: Color(0xFF0B57D0)),
+              SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Data Breach & Safety Checks',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF1F1F1F),
                   ),
@@ -1803,41 +1812,62 @@ class _BreachToolsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < tools.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, color: Color(0xFFDDE3EA)),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(vertical: 6),
-              leading: Icon(
-                tools[i].icon,
-                size: 26,
-                color: const Color(0xFF444746),
-              ),
-              title: Text(
-                tools[i].title,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1F1F1F),
-                ),
-              ),
-              subtitle: Text(
-                tools[i].subtitle,
-                style: const TextStyle(
-                  fontSize: 15,
-                  height: 1.35,
-                  color: Color(0xFF444746),
-                ),
-              ),
-              trailing: const Icon(
-                Icons.open_in_new_rounded,
-                size: 20,
-                color: Color(0xFF444746),
-              ),
-              onTap: () => onOpenUrl(tools[i].url),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: tools.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1.18,
             ),
-          ],
+            itemBuilder: (_, i) {
+              final tool = tools[i];
+              final label = i < shortLabels.length ? shortLabels[i] : tool.title;
+              return Tooltip(
+                message: '${tool.title}: ${tool.subtitle}',
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => onOpenUrl(tool.url),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 8,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            tool.icon,
+                            size: 24,
+                            color: const Color(0xFF0B57D0),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.2,
+                              color: Color(0xFF1F1F1F),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
