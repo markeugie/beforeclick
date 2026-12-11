@@ -412,23 +412,37 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
     final simpleSteps = [
       (
         number: '1',
-        title: 'Reads the web address first',
+        title: 'Spots look-alike tricks',
         description:
-            'Before opening anything, it checks the link text for sneaky spelling tricks, look-alike letters, or risky endings.',
+            'Checks the link for sneaky misspellings, fake brand names (like banks, AusPost, or myGov), and hidden links tucked inside a web address.',
         icon: Icons.spellcheck_rounded,
       ),
       (
         number: '2',
-        title: 'Follows hidden shortcuts safely',
+        title: 'Follows shortcuts & cleans tracking',
         description:
-            'Short links (like bit.ly) can hide where they go. BeforeClick asks where it leads without loading the page, images, or downloads.',
+            'Safely checks where short links (like bit.ly) really lead without loading the page, and strips extra tracking tags so you can copy a cleaner link.',
         icon: Icons.alt_route_rounded,
       ),
       (
         number: '3',
+        title: "Checks the website's lock (HTTPS)",
+        description:
+            "Verifies that the website's security certificate is valid and not expired before you visit.",
+        icon: Icons.lock_outline_rounded,
+      ),
+      (
+        number: '4',
+        title: 'Optional Online Safety Check',
+        description:
+            'When switched on, checks Google Web Risk for scams, URLhaus for harmful downloads, and how recently the website was created.',
+        icon: Icons.cloud_done_outlined,
+      ),
+      (
+        number: '5',
         title: 'Lets you decide',
         description:
-            'You see the real website name and any warning signs first, so you only tap Open Website if you trust it.',
+            'Shows the real website name and any warning signs first, with an extra confirmation before opening high-risk sites.',
         icon: Icons.verified_user_outlined,
       ),
     ];
@@ -592,7 +606,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  "Local checks parse the URL with Dart's built-in Uri class (scheme, userInfo, raw IPv4/IPv6 hosts, Punycode xn-- domains, subdomain depth, and high-risk TLDs). Redirects are resolved with package:http using HEAD (falling back to GET on 405/501) and followRedirects: false, capped at 5 hops within a 4-second timeout.",
+                  "Local checks parse the URL with Dart's Uri class (scheme, userInfo, raw IPs, Punycode xn-- domains, subdomain depth, and high-risk TLDs), run leetspeak and Levenshtein brand-impersonation checks, inspect query-parameter open redirects and tracking tags, and verify TLS certificates via SecureSocket.connect. Redirects are resolved with package:http using HEAD (falling back to GET on 405/501) and followRedirects: false (max 5 hops, 4s timeout). When Online Safety Check is enabled, BeforeClick queries Google Web Risk, URLhaus, and RDAP domain registration age.",
                   style: TextStyle(
                     fontSize: 15,
                     height: 1.45,
@@ -1944,34 +1958,34 @@ class _TipJarCard extends StatelessWidget {
         : const [
             (
               id: 'beforeclick_tip_coffee',
-              label: 'Buy a Coffee',
+              label: 'Coffee',
               price: '\$2.99',
             ),
             (
               id: 'beforeclick_tip_lunch',
-              label: 'Supporter Tip',
+              label: 'Supporter',
               price: '\$7.99',
             ),
           ];
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: const Color(0xFFFEF7E0),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.coffee_rounded, size: 24, color: Color(0xFFB06000)),
-              SizedBox(width: 10),
+              Icon(Icons.coffee_rounded, size: 20, color: Color(0xFFB06000)),
+              SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Support BeforeClick',
+                  'Buy me a coffee',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF1F1F1F),
                   ),
@@ -1979,39 +1993,33 @@ class _TipJarCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           const Text(
-            'Free with no ads. If BeforeClick helped keep you safe, you can leave a small tip.',
+            'Free with no ads — tips help keep it going.',
             style: TextStyle(
-              fontSize: 15,
-              height: 1.4,
+              fontSize: 14,
               color: Color(0xFF444746),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final item in items)
-                FilledButton.tonalIcon(
+                FilledButton.tonal(
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF1F1F1F),
-                    minimumSize: const Size(0, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: const StadiumBorder(),
                   ),
                   onPressed: isBusy ? null : () => onSelectTip(item.id),
-                  icon: const Icon(
-                    Icons.favorite_outline_rounded,
-                    size: 18,
-                    color: Color(0xFFB06000),
-                  ),
-                  label: Text(
+                  child: Text(
                     '${item.label} • ${item.price}',
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
