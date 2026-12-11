@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -19,6 +20,9 @@ class DomainValidationResult {
     this.onlineCheckUsed = false,
     this.domainRegisteredAt,
     this.aiExplanation,
+    this.certificateValid,
+    this.urlhausChecked = false,
+    this.cleanedUrl,
   });
 
   final String originalUrl;
@@ -31,6 +35,9 @@ class DomainValidationResult {
   final bool onlineCheckUsed;
   final DateTime? domainRegisteredAt;
   final String? aiExplanation;
+  final bool? certificateValid;
+  final bool urlhausChecked;
+  final String? cleanedUrl;
 
   bool get isSafe => riskLevel == RiskLevel.safe;
 }
@@ -46,6 +53,10 @@ class DomainValidator {
     defaultValue: localGeminiApiKey,
   );
   static const _geminiProxyUrl = String.fromEnvironment('GEMINI_PROXY_URL');
+  static const _urlhausAuthKey = String.fromEnvironment(
+    'URLHAUS_AUTH_KEY',
+    defaultValue: localUrlhausAuthKey,
+  );
 
   static const _enableGeminiSummary = false;
 
@@ -169,15 +180,29 @@ class DomainValidator {
       client.close();
     }
 
+    final tlsFuture = currentUri.scheme == 'https'
+        ? _inspectTlsCertificate(
+            currentUri.host,
+            currentUri.hasPort ? currentUri.port : 443,
+          )
+        : Future.value((valid: null as bool?, warning: null as String?));
+
     var webRiskThreats = const <String>[];
     DateTime? domainRegisteredAt;
     var onlineCheckUsed = false;
+    var urlhausChecked = false;
+    String? urlhausThreat;
+
     if (checkOnline) {
       final webRiskFuture = _checkWebRisk(currentUri.toString());
       final rdapFuture = _checkRdapRegistrationDate(currentUri.host);
+      final urlhausFuture = _checkUrlhaus(currentUri.toString());
       final onlineResult = await webRiskFuture;
       domainRegisteredAt = await rdapFuture;
+      final urlhausResult = await urlhausFuture;
       webRiskThreats = onlineResult.threats;
+      urlhausChecked = urlhausResult.checked;
+      urlhausThreat = urlhausResult.threat;
       if (onlineResult.error != null) {
         networkError = networkError == null
             ? onlineResult.error
@@ -186,6 +211,8 @@ class DomainValidator {
         onlineCheckUsed = true;
       }
     }
+
+    final tlsResult = await tlsFuture;
 
     final baseResult = _evaluateUri(
       originalUrl: trimmed,
@@ -196,6 +223,10 @@ class DomainValidator {
       webRiskThreats: webRiskThreats,
       onlineCheckUsed: onlineCheckUsed,
       domainRegisteredAt: domainRegisteredAt,
+      certificateValid: tlsResult.valid,
+      certificateWarning: tlsResult.warning,
+      urlhausChecked: urlhausChecked,
+      urlhausThreat: urlhausThreat,
     );
 
     if (checkOnline && isGeminiConfigured && baseResult.warnings.isNotEmpty) {
@@ -212,6 +243,9 @@ class DomainValidator {
           onlineCheckUsed: baseResult.onlineCheckUsed,
           domainRegisteredAt: baseResult.domainRegisteredAt,
           aiExplanation: aiExplanation,
+          certificateValid: baseResult.certificateValid,
+          urlhausChecked: baseResult.urlhausChecked,
+          cleanedUrl: baseResult.cleanedUrl,
         );
       }
     }
@@ -403,6 +437,327 @@ class DomainValidator {
     }
   }
 
+  Future<({bool checked, String? threat})> _checkUrlhaus(
+    String targetUrl,
+  ) async {
+    final endpoint = Uri.https('urlhaus-api.abuse.ch', '/v1/url/');
+    final authKey = _urlhausAuthKey.replaceAll('"', '').trim();
+    final headers = <String, String>{
+      if (authKey.isNotEmpty) 'Auth-Key': authKey,
+    };
+
+    try {
+      final response = await http
+          .post(
+            endpoint,
+            headers: headers,
+            body: {'url': targetUrl},
+          )
+          .timeout(const Duration(seconds: 3));
+      debugPrint(
+        '[URLhaus] url=$targetUrl status=${response.statusCode}',
+      );
+      if (response.statusCode != 200) {
+        return (checked: false, threat: null);
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return (checked: false, threat: null);
+      }
+
+      final queryStatus = decoded['query_status'];
+      if (queryStatus == 'ok') {
+        final threat = decoded['threat'] as String?;
+        return (
+          checked: true,
+          threat: (threat != null && threat.isNotEmpty)
+              ? threat
+              : 'malware_download',
+        );
+      }
+      if (queryStatus == 'no_results') {
+        return (checked: true, threat: null);
+      }
+      return (checked: false, threat: null);
+    } on TimeoutException {
+      debugPrint('[URLhaus] url=$targetUrl error=timeout');
+      return (checked: false, threat: null);
+    } catch (e) {
+      debugPrint('[URLhaus] url=$targetUrl error=$e');
+      return (checked: false, threat: null);
+    }
+  }
+
+  Future<({bool? valid, String? warning})> _inspectTlsCertificate(
+    String host,
+    int port,
+  ) async {
+    SecureSocket? socket;
+    try {
+      socket = await SecureSocket.connect(
+        host,
+        port,
+        timeout: const Duration(seconds: 2),
+      );
+      final cert = socket.peerCertificate;
+      if (cert == null) {
+        return (
+          valid: false,
+          warning: 'Website did not provide a valid security certificate.',
+        );
+      }
+      final now = DateTime.now();
+      if (cert.endValidity.isBefore(now)) {
+        return (
+          valid: false,
+          warning: 'Website security certificate is expired.',
+        );
+      }
+      if (cert.startValidity.isAfter(now)) {
+        return (
+          valid: false,
+          warning: 'Website security certificate is not valid yet.',
+        );
+      }
+      return (valid: true, warning: null);
+    } on HandshakeException {
+      return (
+        valid: false,
+        warning:
+            'Security certificate is invalid or untrusted — do not enter passwords here.',
+      );
+    } on TlsException {
+      return (
+        valid: false,
+        warning:
+            'Security certificate is invalid or untrusted — do not enter passwords here.',
+      );
+    } on TimeoutException {
+      return (valid: null, warning: null);
+    } catch (_) {
+      return (valid: null, warning: null);
+    } finally {
+      socket?.destroy();
+    }
+  }
+
+  static const _protectedBrands = <String, ({String label, Set<String> domains})>{
+    'paypal': (label: 'PayPal', domains: {'paypal.com', 'paypal.me'}),
+    'apple': (
+      label: 'Apple',
+      domains: {'apple.com', 'icloud.com', 'apple.co'},
+    ),
+    'microsoft': (
+      label: 'Microsoft',
+      domains: {'microsoft.com', 'live.com', 'office.com', 'outlook.com'},
+    ),
+    'amazon': (
+      label: 'Amazon',
+      domains: {'amazon.com', 'amazon.com.au', 'amzn.to'},
+    ),
+    'google': (
+      label: 'Google',
+      domains: {'google.com', 'google.com.au', 'accounts.google.com'},
+    ),
+    'netflix': (label: 'Netflix', domains: {'netflix.com'}),
+    'facebook': (label: 'Facebook', domains: {'facebook.com', 'fb.com'}),
+    'instagram': (label: 'Instagram', domains: {'instagram.com'}),
+    'whatsapp': (label: 'WhatsApp', domains: {'whatsapp.com', 'wa.me'}),
+    'auspost': (
+      label: 'Australia Post',
+      domains: {'auspost.com.au', 'auspost.co'},
+    ),
+    'mygov': (label: 'myGov', domains: {'my.gov.au', 'mygov.au'}),
+    'commbank': (
+      label: 'CommBank',
+      domains: {'commbank.com.au', 'cba.com.au'},
+    ),
+    'westpac': (label: 'Westpac', domains: {'westpac.com.au'}),
+    'medicare': (
+      label: 'Medicare',
+      domains: {'servicesaustralia.gov.au', 'humanservices.gov.au'},
+    ),
+    'centrelink': (
+      label: 'Centrelink',
+      domains: {'servicesaustralia.gov.au', 'humanservices.gov.au'},
+    ),
+    'telstra': (label: 'Telstra', domains: {'telstra.com.au', 'telstra.com'}),
+    'optus': (label: 'Optus', domains: {'optus.com.au'}),
+    'dhl': (label: 'DHL', domains: {'dhl.com', 'dhl.com.au'}),
+    'fedex': (label: 'FedEx', domains: {'fedex.com'}),
+    'nab': (label: 'NAB', domains: {'nab.com.au'}),
+    'anz': (label: 'ANZ', domains: {'anz.com.au', 'anz.com'}),
+    'ato': (label: 'ATO', domains: {'ato.gov.au'}),
+  };
+
+  String _normalizeLookalikes(String input) {
+    return input
+        .toLowerCase()
+        .replaceAll('0', 'o')
+        .replaceAll('1', 'l')
+        .replaceAll('3', 'e')
+        .replaceAll('4', 'a')
+        .replaceAll('5', 's')
+        .replaceAll('\$', 's')
+        .replaceAll('rn', 'm')
+        .replaceAll('vv', 'w');
+  }
+
+  int _levenshtein(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (i) => i);
+    var curr = List<int>.filled(b.length + 1, 0);
+    for (var i = 0; i < a.length; i++) {
+      curr[0] = i + 1;
+      for (var j = 0; j < b.length; j++) {
+        final cost = a[i] == b[j] ? 0 : 1;
+        curr[j + 1] = [
+          curr[j] + 1,
+          prev[j + 1] + 1,
+          prev[j] + cost,
+        ].reduce((x, y) => x < y ? x : y);
+      }
+      final tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+    return prev[b.length];
+  }
+
+  String? _detectBrandImpersonation(String host) {
+    final registrable = _extractRegistrableDomain(host);
+    if (registrable == null) return null;
+
+    final tokens = host
+        .toLowerCase()
+        .split(RegExp(r'[.\-_]'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    final primaryLabel = registrable.split('.').first;
+    final normalizedHost = _normalizeLookalikes(host);
+    final normalizedPrimary = _normalizeLookalikes(primaryLabel);
+
+    for (final entry in _protectedBrands.entries) {
+      final brand = entry.key;
+      final info = entry.value;
+      if (info.domains.contains(registrable)) continue;
+
+      final matchedToken = tokens.any((t) {
+        final normT = _normalizeLookalikes(t);
+        if (brand.length <= 3) {
+          return t == brand || normT == brand;
+        }
+        return t.contains(brand) || normT.contains(brand);
+      });
+
+      final matchedSubdomain = brand.length >= 5 &&
+          (host.contains(brand) || normalizedHost.contains(brand));
+
+      final matchedTypo = brand.length >= 5 &&
+          (_levenshtein(primaryLabel, brand) <= 1 ||
+              _levenshtein(normalizedPrimary, brand) <= 1);
+
+      if (matchedToken || matchedSubdomain || matchedTypo) {
+        final realSite = info.domains.first;
+        return 'Looks like it may be pretending to be ${info.label} (real site is $realSite).';
+      }
+    }
+    return null;
+  }
+
+  static const _redirectParamKeys = {
+    'url',
+    'u',
+    'redirect',
+    'redirect_url',
+    'redirect_uri',
+    'next',
+    'dest',
+    'destination',
+    'target',
+    'continue',
+    'return',
+    'returnurl',
+    'to',
+    'out',
+  };
+
+  static const _trackingParamKeys = {
+    'utm_source',
+    'utm_medium',
+    'utm_campaign',
+    'utm_term',
+    'utm_content',
+    'utm_id',
+    'fbclid',
+    'gclid',
+    'dclid',
+    'msclkid',
+    'mc_cid',
+    'mc_eid',
+    'igshid',
+    'si',
+    'ref_src',
+  };
+
+  ({String? openRedirectWarning, String? cleanedUrl}) _inspectQueryParams(
+    Uri uri,
+  ) {
+    if (uri.queryParametersAll.isEmpty) {
+      return (openRedirectWarning: null, cleanedUrl: null);
+    }
+
+    String? openRedirectWarning;
+    var removedTracking = false;
+    final keptParams = <String, List<String>>{};
+
+    for (final entry in uri.queryParametersAll.entries) {
+      final lowerKey = entry.key.toLowerCase();
+      if (_trackingParamKeys.contains(lowerKey)) {
+        removedTracking = true;
+        continue;
+      }
+      keptParams[entry.key] = entry.value;
+
+      if (openRedirectWarning == null &&
+          _redirectParamKeys.contains(lowerKey)) {
+        for (final value in entry.value) {
+          final nested = Uri.tryParse(value.trim());
+          if (nested != null &&
+              (nested.scheme == 'http' || nested.scheme == 'https') &&
+              nested.host.isNotEmpty &&
+              nested.host.toLowerCase() != uri.host.toLowerCase()) {
+            openRedirectWarning =
+                'Contains a hidden link inside the web address pointing to ${nested.host.toLowerCase()}.';
+            break;
+          }
+        }
+      }
+    }
+
+    String? cleanedUrl;
+    if (removedTracking) {
+      final cleanedUri = keptParams.isEmpty
+          ? uri.replace(query: '')
+          : uri.replace(queryParameters: keptParams);
+      var cleanedStr = cleanedUri.toString();
+      if (cleanedStr.endsWith('?')) {
+        cleanedStr = cleanedStr.substring(0, cleanedStr.length - 1);
+      }
+      if (cleanedStr != uri.toString()) {
+        cleanedUrl = cleanedStr;
+      }
+    }
+
+    return (
+      openRedirectWarning: openRedirectWarning,
+      cleanedUrl: cleanedUrl,
+    );
+  }
+
   DomainValidationResult _evaluateUri({
     required String originalUrl,
     required Uri finalUri,
@@ -412,10 +767,22 @@ class DomainValidator {
     List<String> webRiskThreats = const [],
     bool onlineCheckUsed = false,
     DateTime? domainRegisteredAt,
+    bool? certificateValid,
+    String? certificateWarning,
+    bool urlhausChecked = false,
+    String? urlhausThreat,
   }) {
     final warnings = <String>[];
     for (final threatType in webRiskThreats) {
       warnings.add(_describeWebRiskThreat(threatType));
+    }
+    if (urlhausThreat != null) {
+      warnings.add(
+        'Flagged by URLhaus ($urlhausThreat) for distributing malicious files.',
+      );
+    }
+    if (certificateWarning != null) {
+      warnings.add(certificateWarning);
     }
     if (extraWarning != null) {
       warnings.add(extraWarning);
@@ -446,6 +813,16 @@ class DomainValidator {
     }
 
     final host = finalUri.host.toLowerCase();
+
+    final brandWarning = _detectBrandImpersonation(host);
+    if (brandWarning != null) {
+      warnings.add(brandWarning);
+    }
+
+    final queryResult = _inspectQueryParams(finalUri);
+    if (queryResult.openRedirectWarning != null) {
+      warnings.add(queryResult.openRedirectWarning!);
+    }
 
     if (finalUri.scheme != 'https') {
       warnings.add('Connection is not encrypted (uses HTTP instead of HTTPS).');
@@ -489,6 +866,9 @@ class DomainValidator {
     final isVeryNewDomain = domainAgeDays != null && domainAgeDays < 7;
     final RiskLevel riskLevel;
     if (webRiskThreats.isNotEmpty ||
+        urlhausThreat != null ||
+        certificateValid == false ||
+        brandWarning != null ||
         isVeryNewDomain ||
         finalUri.userInfo.isNotEmpty ||
         _ipv4Regex.hasMatch(host) ||
@@ -510,6 +890,9 @@ class DomainValidator {
       networkError: networkError,
       onlineCheckUsed: onlineCheckUsed,
       domainRegisteredAt: domainRegisteredAt,
+      certificateValid: certificateValid,
+      urlhausChecked: urlhausChecked,
+      cleanedUrl: queryResult.cleanedUrl,
     );
   }
 

@@ -1097,7 +1097,7 @@ class _OnlineCheckToggleCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       enabled
-                          ? 'On: checks Google Web Risk & domain age'
+                          ? 'On: Web Risk, URLhaus & domain age'
                           : 'Off: local check only — links stay on your phone',
                       style: const TextStyle(
                         fontSize: 14,
@@ -1240,7 +1240,7 @@ class _ResultCard extends StatelessWidget {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Link structure & redirects: Checked',
+                        'Structure, lookalikes & redirects: Checked',
                         style: TextStyle(
                           fontSize: 14,
                           color: Color(0xFF1F1F1F),
@@ -1248,6 +1248,11 @@ class _ResultCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                _CertificateStatusRow(
+                  certificateValid: result.certificateValid,
+                  isHttps: result.finalUrl.startsWith('https://'),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -1265,11 +1270,39 @@ class _ResultCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         result.onlineCheckUsed
-                            ? 'Live scam & malware database: Verified'
-                            : 'Live scam & malware database: Not checked',
+                            ? 'Google Web Risk (scams & phishing): Verified'
+                            : 'Google Web Risk (scams & phishing): Not checked',
                         style: TextStyle(
                           fontSize: 14,
                           color: result.onlineCheckUsed
+                              ? const Color(0xFF1F1F1F)
+                              : const Color(0xFF444746),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      result.urlhausChecked
+                          ? Icons.verified_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 18,
+                      color: result.urlhausChecked
+                          ? const Color(0xFF137333)
+                          : const Color(0xFF747775),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        result.urlhausChecked
+                            ? 'URLhaus (malicious downloads): Verified'
+                            : 'URLhaus (malicious downloads): Not checked',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: result.urlhausChecked
                               ? const Color(0xFF1F1F1F)
                               : const Color(0xFF444746),
                         ),
@@ -1365,6 +1398,70 @@ class _ResultCard extends StatelessWidget {
               color: Color(0xFF1F1F1F),
             ),
           ),
+          if (result.cleanedUrl != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F4F9),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.cleaning_services_outlined,
+                    size: 18,
+                    color: Color(0xFF0B57D0),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Tracking tags removed',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0B57D0),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          result.cleanedUrl!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF444746),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy clean link',
+                    icon: const Icon(
+                      Icons.copy_rounded,
+                      size: 18,
+                      color: Color(0xFF0B57D0),
+                    ),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: result.cleanedUrl!));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Clean link copied.',
+                            style: TextStyle(fontSize: 15),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (result.networkError != null) ...[
             const SizedBox(height: 12),
             Text(
@@ -1472,6 +1569,61 @@ class _ResultCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _CertificateStatusRow extends StatelessWidget {
+  const _CertificateStatusRow({
+    required this.certificateValid,
+    required this.isHttps,
+  });
+
+  final bool? certificateValid;
+  final bool isHttps;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, text) = certificateValid == true
+        ? (
+            Icons.check_circle_rounded,
+            const Color(0xFF137333),
+            'Security certificate (HTTPS): Verified',
+          )
+        : certificateValid == false
+            ? (
+                Icons.gpp_bad_rounded,
+                const Color(0xFFC5221F),
+                'Security certificate (HTTPS): Invalid or expired',
+              )
+            : !isHttps
+                ? (
+                    Icons.warning_amber_rounded,
+                    const Color(0xFFB06000),
+                    'Security certificate: Not encrypted (HTTP)',
+                  )
+                : (
+                    Icons.lock_outline_rounded,
+                    const Color(0xFF747775),
+                    'Security certificate (HTTPS): Not verified',
+                  );
+
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 14,
+              color: certificateValid != null || !isHttps
+                  ? const Color(0xFF1F1F1F)
+                  : const Color(0xFF444746),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
