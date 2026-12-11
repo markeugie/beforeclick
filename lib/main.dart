@@ -1285,6 +1285,49 @@ class _ResultCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          if (result.aiExplanation != null &&
+              result.aiExplanation!.isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F6FC),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 18,
+                        color: Color(0xFF0B57D0),
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'In plain English',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0B57D0),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    result.aiExplanation!,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.45,
+                      color: Color(0xFF1F1F1F),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (result.domain.isNotEmpty) ...[
             const Text(
               'Website',

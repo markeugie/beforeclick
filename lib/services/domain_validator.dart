@@ -18,6 +18,7 @@ class DomainValidationResult {
     this.networkError,
     this.onlineCheckUsed = false,
     this.domainRegisteredAt,
+    this.aiExplanation,
   });
 
   final String originalUrl;
@@ -29,6 +30,7 @@ class DomainValidationResult {
   final String? networkError;
   final bool onlineCheckUsed;
   final DateTime? domainRegisteredAt;
+  final String? aiExplanation;
 
   bool get isSafe => riskLevel == RiskLevel.safe;
 }
@@ -39,9 +41,18 @@ class DomainValidator {
     defaultValue: localWebRiskApiKey,
   );
   static const _webRiskProxyUrl = String.fromEnvironment('WEB_RISK_PROXY_URL');
+  static const _geminiApiKey = String.fromEnvironment(
+    'GEMINI_API_KEY',
+    defaultValue: localGeminiApiKey,
+  );
+  static const _geminiProxyUrl = String.fromEnvironment('GEMINI_PROXY_URL');
 
   bool get isOnlineConfigured =>
       _webRiskApiKey.isNotEmpty || _webRiskProxyUrl.isNotEmpty;
+
+  bool get isGeminiConfigured =>
+      _geminiApiKey.replaceAll('"', '').trim().isNotEmpty ||
+      _geminiProxyUrl.trim().isNotEmpty;
 
   static const _highRiskTlds = {
     'zip',
@@ -173,7 +184,7 @@ class DomainValidator {
       }
     }
 
-    return _evaluateUri(
+    final baseResult = _evaluateUri(
       originalUrl: trimmed,
       finalUri: currentUri,
       redirectChain: redirectChain,
@@ -183,6 +194,26 @@ class DomainValidator {
       onlineCheckUsed: onlineCheckUsed,
       domainRegisteredAt: domainRegisteredAt,
     );
+
+    if (checkOnline && isGeminiConfigured) {
+      final aiExplanation = await _generatePlainEnglishExplanation(baseResult);
+      if (aiExplanation != null && aiExplanation.isNotEmpty) {
+        return DomainValidationResult(
+          originalUrl: baseResult.originalUrl,
+          finalUrl: baseResult.finalUrl,
+          domain: baseResult.domain,
+          riskLevel: baseResult.riskLevel,
+          warnings: baseResult.warnings,
+          redirectChain: baseResult.redirectChain,
+          networkError: baseResult.networkError,
+          onlineCheckUsed: baseResult.onlineCheckUsed,
+          domainRegisteredAt: baseResult.domainRegisteredAt,
+          aiExplanation: aiExplanation,
+        );
+      }
+    }
+
+    return baseResult;
   }
 
   Future<({List<String> threats, String? error})> _checkWebRisk(
@@ -477,6 +508,93 @@ class DomainValidator {
       onlineCheckUsed: onlineCheckUsed,
       domainRegisteredAt: domainRegisteredAt,
     );
+  }
+
+  Future<String?> _generatePlainEnglishExplanation(
+    DomainValidationResult result,
+  ) async {
+    final Uri endpoint;
+    if (_geminiProxyUrl.trim().isNotEmpty) {
+      endpoint = Uri.parse(_geminiProxyUrl.trim());
+    } else {
+      final apiKey = _geminiApiKey.replaceAll('"', '').trim();
+      if (apiKey.isEmpty) return null;
+      endpoint = Uri.https(
+        'generativelanguage.googleapis.com',
+        '/v1beta/models/gemini-2.5-flash:generateContent',
+        {'key': apiKey},
+      );
+    }
+
+    final ageDays = result.domainRegisteredAt == null
+        ? 'unknown'
+        : DateTime.now()
+            .toUtc()
+            .difference(result.domainRegisteredAt!.toUtc())
+            .inDays
+            .clamp(0, 99999)
+            .toString();
+
+    final prompt = '''
+You are a friendly link-safety assistant for everyday users (including teens and seniors).
+In 2 short, clear sentences with zero technical jargon (avoid words like Punycode, RDAP, TLD, HTTP, or redirect), explain what this link looks like and what the user should do.
+Never say a high-risk link is safe.
+
+Link entered: ${result.originalUrl}
+Final destination: ${result.finalUrl}
+Website: ${result.domain}
+Risk level: ${result.riskLevel.name}
+Domain age in days: $ageDays
+Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings.join(' | ')}
+''';
+
+    try {
+      final response = await http
+          .post(
+            endpoint,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {'text': prompt},
+                  ],
+                },
+              ],
+              'generationConfig': {
+                'temperature': 0.2,
+                'maxOutputTokens': 140,
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 4));
+
+      debugPrint('[Gemini] status=${response.statusCode}');
+      if (response.statusCode != 200) return null;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return null;
+      final candidates = decoded['candidates'];
+      if (candidates is! List || candidates.isEmpty) return null;
+      final first = candidates.first;
+      if (first is! Map<String, dynamic>) return null;
+      final content = first['content'];
+      if (content is! Map<String, dynamic>) return null;
+      final parts = content['parts'];
+      if (parts is! List || parts.isEmpty) return null;
+      final text = parts.first is Map<String, dynamic>
+          ? (parts.first as Map<String, dynamic>)['text']
+          : null;
+      if (text is! String) return null;
+      final trimmed = text.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    } on TimeoutException {
+      debugPrint('[Gemini] error=timeout');
+      return null;
+    } catch (e) {
+      debugPrint('[Gemini] error=$e');
+      return null;
+    }
   }
 
   Uri? _parseUri(String input) {
