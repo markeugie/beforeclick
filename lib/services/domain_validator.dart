@@ -47,12 +47,15 @@ class DomainValidator {
   );
   static const _geminiProxyUrl = String.fromEnvironment('GEMINI_PROXY_URL');
 
+  static const _enableGeminiSummary = false;
+
   bool get isOnlineConfigured =>
       _webRiskApiKey.isNotEmpty || _webRiskProxyUrl.isNotEmpty;
 
   bool get isGeminiConfigured =>
-      _geminiApiKey.replaceAll('"', '').trim().isNotEmpty ||
-      _geminiProxyUrl.trim().isNotEmpty;
+      _enableGeminiSummary &&
+      (_geminiApiKey.replaceAll('"', '').trim().isNotEmpty ||
+          _geminiProxyUrl.trim().isNotEmpty);
 
   static const _highRiskTlds = {
     'zip',
