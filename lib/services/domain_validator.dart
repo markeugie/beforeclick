@@ -549,26 +549,47 @@ Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings
 ''';
 
     try {
-      final response = await http
+      final payload = jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt},
+            ],
+          },
+        ],
+        'generationConfig': {
+          'maxOutputTokens': 180,
+        },
+      });
+
+      var response = await http
           .post(
             endpoint,
             headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': prompt},
-                  ],
-                },
-              ],
-              'generationConfig': {
-                'maxOutputTokens': 180,
-              },
-            }),
+            body: payload,
           )
           .timeout(const Duration(seconds: 4));
 
-      debugPrint('[Gemini] status=${response.statusCode}');
+      debugPrint('[Gemini] primary status=${response.statusCode}');
+
+      if (response.statusCode == 403 &&
+          _geminiProxyUrl.trim().isEmpty &&
+          _geminiApiKey.replaceAll('"', '').trim().startsWith('AQ.')) {
+        final expressEndpoint = Uri.https(
+          'aiplatform.googleapis.com',
+          '/v1/publishers/google/models/gemini-2.5-flash:generateContent',
+          {'key': _geminiApiKey.replaceAll('"', '').trim()},
+        );
+        response = await http
+            .post(
+              expressEndpoint,
+              headers: const {'Content-Type': 'application/json'},
+              body: payload,
+            )
+            .timeout(const Duration(seconds: 4));
+        debugPrint('[Gemini] express fallback status=${response.statusCode}');
+      }
+
       if (response.statusCode != 200) return null;
 
       final decoded = jsonDecode(response.body);
