@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Beforeclick</string>
+	<string>LinkSniff</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>beforeclick</string>
+	<string>linksniff</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -69,7 +69,7 @@
 	<key>AppGroupId</key>
 	<string>group.app.beforeclick.beforeclick</string>
 	<key>NSCameraUsageDescription</key>
-	<string>BeforeClick uses the camera to scan QR codes and check links before you open them.</string>
+	<string>LinkSniff uses the camera to scan QR codes and check links before you open them.</string>
 	<key>CFBundleURLTypes</key>
 <array>
   <dict>

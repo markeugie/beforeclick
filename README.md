@@ -1,4 +1,4 @@
-# BeforeClick
+# LinkSniff
 
 A Flutter and iOS app that lets you inspect suspicious links before opening them — via paste, QR code scanning, or the iOS Share Sheet.
 
@@ -12,7 +12,7 @@ A Flutter and iOS app that lets you inspect suspicious links before opening them
 - **TLS Certificate Inspection (`SecureSocket.connect`)**: Verifies HTTPS certificate validity and expiry without loading the page body.
 
 ### Optional Online Safety Check
-When **Online Safety Check** is switched on, BeforeClick additionally queries:
+When **Online Safety Check** is switched on, LinkSniff additionally queries:
 - **Google Web Risk API**: Checks for known phishing, malware, and social engineering threats.
 - **URLhaus**: Checks for URLs distributing malicious downloads.
 - **RDAP (`rdap.org`)**: Checks domain registration age (flagging newly registered domains).

@@ -206,12 +206,12 @@ import UIKit
           if granted {
             self?.openScannerViewController(result: result)
           } else {
-            result(FlutterError(code: "camera_denied", message: "Camera permission was denied. Enable it in Settings > Beforeclick.", details: nil))
+            result(FlutterError(code: "camera_denied", message: "Camera permission was denied. Enable it in Settings > LinkSniff.", details: nil))
           }
         }
       }
     case .denied, .restricted:
-      result(FlutterError(code: "camera_denied", message: "Camera permission is denied. Enable it in Settings > Beforeclick.", details: nil))
+      result(FlutterError(code: "camera_denied", message: "Camera permission is denied. Enable it in Settings > LinkSniff.", details: nil))
     @unknown default:
       result(FlutterError(code: "camera_unavailable", message: "Camera is unavailable.", details: nil))
     }
@@ -237,7 +237,7 @@ import UIKit
         result(FlutterError(code: "no_presenter", message: "Unable to open share sheet.", details: nil))
         return
       }
-      let shareText = "Check suspicious links and QR codes before you tap with BeforeClick!"
+      let shareText = "Check suspicious links and QR codes before you tap with LinkSniff!"
       let items: [Any] = [
         shareText,
         URL(string: "https://github.com/markeugie/beforeclick")!,

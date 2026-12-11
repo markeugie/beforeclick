@@ -36,7 +36,7 @@ class BeforeClickApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'BeforeClick',
+      title: 'LinkSniff',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: colorScheme,
@@ -148,7 +148,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
       );
       if (!mounted) return;
       final message = switch (status) {
-        'purchased' => 'Thank you so much for supporting BeforeClick!',
+        'purchased' => 'Thank you so much for supporting LinkSniff!',
         'pending' => 'Your tip is pending approval.',
         'not_found' =>
           'Tip Jar is ready — add $productId in App Store Connect (or a StoreKit config in Xcode) to test.',
@@ -487,7 +487,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'How BeforeClick checks links',
+                        'How LinkSniff checks links',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
@@ -510,7 +510,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Text(
-                    'Think of BeforeClick like a peephole on your front door. Before you open the door to a stranger, you look through the glass first.',
+                    'Think of LinkSniff like a friendly guard dog at your front door. Before you open the door to a stranger, it sniffs out the link first.',
                     style: TextStyle(
                       fontSize: 17,
                       height: 1.45,
@@ -665,14 +665,14 @@ class _LinkInspectorPageState extends State<LinkInspectorPage> {
                 ),
               ),
               child: const Icon(
-                Icons.shield_outlined,
+                Icons.pets_rounded,
                 color: Colors.white,
                 size: 18,
               ),
             ),
             const SizedBox(width: 10),
             const Text(
-              'BeforeClick',
+              'LinkSniff',
               style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
             ),
           ],
@@ -936,7 +936,7 @@ class _ShareSheetGuideCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pin BeforeClick to Share Sheet',
+                      'Pin LinkSniff to Share Sheet',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -1573,7 +1573,7 @@ class _ResultCard extends StatelessWidget {
                         builder: (dialogContext) => AlertDialog(
                           title: const Text('Open risky website?'),
                           content: const Text(
-                            'BeforeClick found high-risk warning signs on this link. Opening it could expose you to scams or harmful software.',
+                            'LinkSniff found high-risk warning signs on this link. Opening it could expose you to scams or harmful software.',
                           ),
                           actions: [
                             FilledButton(
@@ -1973,16 +1973,16 @@ class ShareSheetOnboardingPage extends StatelessWidget {
       ),
       (
         number: '3',
-        title: 'Add BeforeClick to Favorites',
+        title: 'Add LinkSniff to Favorites',
         description:
-            'Tap Edit in the top right, then tap the green + next to Beforeclick.',
+            'Tap Edit in the top right, then tap the green + next to LinkSniff.',
         icon: Icons.add_circle_outline_rounded,
       ),
       (
         number: '4',
         title: 'Move it to the top',
         description:
-            'Drag the ≡ handle next to Beforeclick to the top of Favorites and tap Done.',
+            'Drag the ≡ handle next to LinkSniff to the top of Favorites and tap Done.',
         icon: Icons.drag_handle_rounded,
       ),
     ];
