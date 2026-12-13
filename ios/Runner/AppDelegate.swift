@@ -35,7 +35,10 @@ import UIKit
           self.pendingSharedUrl = nil
           result(url)
         } else if call.method == "shareApp" {
-          self.presentShareSheet(result: result)
+          let args = call.arguments as? [String: Any]
+          let customText = args?["text"] as? String
+          let customUrl = args?["url"] as? String
+          self.presentShareSheet(customText: customText, customUrl: customUrl, result: result)
         } else if call.method == "getClipboardText" {
           let text = UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString
           result(text?.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -237,18 +240,25 @@ import UIKit
     }
   }
 
-  private func presentShareSheet(result: @escaping FlutterResult) {
+  private func presentShareSheet(
+    customText: String? = nil,
+    customUrl: String? = nil,
+    result: @escaping FlutterResult
+  ) {
     DispatchQueue.main.async {
       guard let rootVc = self.topMostViewController() else {
         result(FlutterError(code: "no_presenter", message: "Unable to open share sheet.", details: nil))
         return
       }
-      let shareText =
-        "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!"
-      let items: [Any] = [
-        shareText,
-        URL(string: "https://github.com/markeugie/beforeclick")!,
-      ]
+      let shareText = (customText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+        ? customText!
+        : "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!"
+      var items: [Any] = [shareText]
+      if customText == nil {
+        items.append(URL(string: "https://github.com/markeugie/beforeclick")!)
+      } else if let customUrl = customUrl, let url = URL(string: customUrl) {
+        items.append(url)
+      }
       let activityVc = UIActivityViewController(activityItems: items, applicationActivities: nil)
       if let popover = activityVc.popoverPresentationController {
         popover.sourceView = rootVc.view

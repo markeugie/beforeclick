@@ -46,3 +46,16 @@ app.*.map.json
 
 # Local API secrets
 lib/config/local_secrets.dart
+
+# Local Android SDK directories in repo root
+.knownPackages
+/build-tools/
+/emulator/
+/licenses/
+/platform-tools/
+/platforms/
+/system-images/
+
+# Local AI / Antigravity config
+.antigravityignore
+GEMINI.md

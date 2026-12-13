@@ -18,11 +18,14 @@ class DomainValidationResult {
     required this.redirectChain,
     this.networkError,
     this.onlineCheckUsed = false,
+    this.onlineCheckRequested = false,
     this.domainRegisteredAt,
     this.aiExplanation,
     this.certificateValid,
     this.urlhausChecked = false,
     this.cleanedUrl,
+    this.registrableDomain,
+    this.structureIssuesFound = false,
   });
 
   final String originalUrl;
@@ -33,13 +36,39 @@ class DomainValidationResult {
   final List<String> redirectChain;
   final String? networkError;
   final bool onlineCheckUsed;
+  final bool onlineCheckRequested;
   final DateTime? domainRegisteredAt;
   final String? aiExplanation;
   final bool? certificateValid;
   final bool urlhausChecked;
   final String? cleanedUrl;
+  final String? registrableDomain;
+  final bool structureIssuesFound;
 
   bool get isSafe => riskLevel == RiskLevel.safe;
+
+  DomainValidationResult copyWith({
+    String? aiExplanation,
+  }) {
+    return DomainValidationResult(
+      originalUrl: originalUrl,
+      finalUrl: finalUrl,
+      domain: domain,
+      riskLevel: riskLevel,
+      warnings: warnings,
+      redirectChain: redirectChain,
+      networkError: networkError,
+      onlineCheckUsed: onlineCheckUsed,
+      onlineCheckRequested: onlineCheckRequested,
+      domainRegisteredAt: domainRegisteredAt,
+      aiExplanation: aiExplanation ?? this.aiExplanation,
+      certificateValid: certificateValid,
+      urlhausChecked: urlhausChecked,
+      cleanedUrl: cleanedUrl,
+      registrableDomain: registrableDomain,
+      structureIssuesFound: structureIssuesFound,
+    );
+  }
 }
 
 class DomainValidator {
@@ -47,7 +76,12 @@ class DomainValidator {
     'WEB_RISK_API_KEY',
     defaultValue: localWebRiskApiKey,
   );
-  static const _webRiskProxyUrl = String.fromEnvironment('WEB_RISK_PROXY_URL');
+      static const _webRiskProxyUrl = String.fromEnvironment(
+    'WEB_RISK_PROXY_URL',
+    defaultValue: 'https://linksniff-api.markeugienoleal.workers.dev/webrisk',
+  );
+
+
   static const _geminiApiKey = String.fromEnvironment(
     'GEMINI_API_KEY',
     defaultValue: localGeminiApiKey,
@@ -57,7 +91,11 @@ class DomainValidator {
     'URLHAUS_AUTH_KEY',
     defaultValue: localUrlhausAuthKey,
   );
-  static const _urlhausProxyUrl = String.fromEnvironment('URLHAUS_PROXY_URL');
+    static const _urlhausProxyUrl = String.fromEnvironment(
+    'URLHAUS_PROXY_URL',
+    defaultValue: 'https://linksniff-api.markeugienoleal.workers.dev/urlhaus',
+  );
+
 
   static const _enableGeminiSummary = false;
 
@@ -84,11 +122,82 @@ class DomainValidator {
   };
 
   static final _ipv4Regex = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+  static final _httpUrlExtractRegex = RegExp(
+    r'''https?://[^\s<>"{}|\\^`\[\]]+''',
+    caseSensitive: false,
+  );
+  static final _bareDomainExtractRegex = RegExp(
+    r'(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s]*)?',
+  );
+
+  /// Extracts the first URL or domain-like link from [rawInput] (e.g. a pasted SMS).
+  static String? extractUrl(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+
+    final httpMatch = _httpUrlExtractRegex.firstMatch(trimmed);
+    if (httpMatch != null) {
+      return _stripTrailingPunctuation(httpMatch.group(0)!);
+    }
+
+    if (!trimmed.contains(RegExp(r'\s'))) {
+      final parsed = _parseStaticUri(trimmed);
+      if (parsed != null && _hasValidHost(parsed.host)) {
+        return trimmed;
+      }
+      return null;
+    }
+
+    final domainMatch = _bareDomainExtractRegex.firstMatch(trimmed);
+    if (domainMatch != null) {
+      final candidate = _stripTrailingPunctuation(domainMatch.group(0)!);
+      final parsed = _parseStaticUri(candidate);
+      if (parsed != null && _hasValidHost(parsed.host)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  static String _stripTrailingPunctuation(String value) {
+    var result = value;
+    while (result.isNotEmpty) {
+      final last = result[result.length - 1];
+      if ('.,;:!?\'"'.contains(last)) {
+        result = result.substring(0, result.length - 1);
+      } else if (last == ')' &&
+          '('.allMatches(result).length < ')'.allMatches(result).length) {
+        result = result.substring(0, result.length - 1);
+      } else {
+        break;
+      }
+    }
+    return result;
+  }
+
+  static bool _hasValidHost(String host) {
+    final lower = host.trim().toLowerCase();
+    if (lower.isEmpty) return false;
+    return lower.contains('.') ||
+        lower == 'localhost' ||
+        _ipv4Regex.hasMatch(lower) ||
+        lower.contains(':');
+  }
+
+  static Uri? _parseStaticUri(String input) {
+    if (input.contains(RegExp(r'\s'))) return null;
+    final withScheme = input.contains('://') ? input : 'https://$input';
+    final uri = Uri.tryParse(withScheme);
+    if (uri == null) return null;
+    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+    return uri;
+  }
 
   DomainValidationResult validateLocal(String rawInput) {
     final trimmed = rawInput.trim();
-    final parsed = _parseUri(trimmed);
-    if (parsed == null || parsed.host.isEmpty) {
+    final extracted = extractUrl(trimmed) ?? trimmed;
+    final parsed = _parseUri(extracted);
+    if (parsed == null || !_hasValidHost(parsed.host)) {
       return DomainValidationResult(
         originalUrl: trimmed,
         finalUrl: trimmed,
@@ -100,7 +209,7 @@ class DomainValidator {
     }
 
     return _evaluateUri(
-      originalUrl: trimmed,
+      originalUrl: extracted,
       finalUri: parsed,
       redirectChain: [parsed.toString()],
       networkError: null,
@@ -116,15 +225,20 @@ class DomainValidator {
       return validateLocal(trimmed);
     }
 
-    final parsed = _parseUri(trimmed);
-    if (parsed == null || parsed.host.isEmpty) {
+    final extracted = extractUrl(trimmed) ?? trimmed;
+    final parsed = _parseUri(extracted);
+    if (parsed == null || !_hasValidHost(parsed.host)) {
       return validateLocal(trimmed);
     }
 
     var currentUri = parsed;
     final redirectChain = <String>[currentUri.toString()];
+    final seenUrls = <String>{currentUri.toString()};
     String? nonWebWarning;
     String? networkError;
+    String? hopCertificateWarning;
+    bool? hopCertificateValid;
+    var blockedPrivateTarget = false;
 
     final stopwatch = Stopwatch()..start();
     const totalBudget = Duration(seconds: 4);
@@ -133,6 +247,11 @@ class DomainValidator {
     final client = http.Client();
     try {
       for (var i = 0; i < 5; i++) {
+        if (await _isPrivateOrLocalTarget(currentUri.host)) {
+          blockedPrivateTarget = true;
+          break;
+        }
+
         final remaining = totalBudget - stopwatch.elapsed;
         if (remaining <= Duration.zero) {
           networkError = 'Timed out while checking redirects.';
@@ -145,7 +264,7 @@ class DomainValidator {
         var streamed = await client.send(request).timeout(timeout);
 
         if (streamed.statusCode == 405 || streamed.statusCode == 501) {
-          await streamed.stream.drain<void>();
+          await _discardStream(streamed);
           final getRemaining = totalBudget - stopwatch.elapsed;
           if (getRemaining <= Duration.zero) {
             networkError = 'Timed out while checking redirects.';
@@ -160,7 +279,7 @@ class DomainValidator {
 
         final location = streamed.headers['location'];
         final status = streamed.statusCode;
-        await streamed.stream.drain<void>();
+        await _discardStream(streamed);
 
         if (status >= 300 &&
             status < 400 &&
@@ -171,8 +290,20 @@ class DomainValidator {
             nonWebWarning = 'Redirects to non-web scheme: ${nextUri.scheme}';
             break;
           }
+          if (await _isPrivateOrLocalTarget(nextUri.host)) {
+            currentUri = nextUri;
+            redirectChain.add(currentUri.toString());
+            blockedPrivateTarget = true;
+            break;
+          }
+          final nextUrlStr = nextUri.toString();
+          if (seenUrls.contains(nextUrlStr)) {
+            nonWebWarning = 'Detected a redirect loop on ${nextUri.host}.';
+            break;
+          }
+          seenUrls.add(nextUrlStr);
           currentUri = nextUri;
-          redirectChain.add(currentUri.toString());
+          redirectChain.add(nextUrlStr);
         } else {
           break;
         }
@@ -180,6 +311,14 @@ class DomainValidator {
     } on TimeoutException {
       networkError =
           'This website took too long to respond, so we could not follow any hidden redirects.';
+    } on HandshakeException {
+      hopCertificateValid = false;
+      hopCertificateWarning =
+          'Security certificate is invalid or untrusted — do not enter passwords here.';
+    } on TlsException {
+      hopCertificateValid = false;
+      hopCertificateWarning =
+          'Security certificate is invalid or untrusted — do not enter passwords here.';
     } catch (e) {
       debugPrint('[Validator] host unreachable: $e');
       networkError =
@@ -188,12 +327,20 @@ class DomainValidator {
       client.close();
     }
 
-    final tlsFuture = currentUri.scheme == 'https'
+    final downgradedFromHttps =
+        parsed.scheme == 'https' && currentUri.scheme != 'https';
+
+    final tlsFuture = (currentUri.scheme == 'https' &&
+            !blockedPrivateTarget &&
+            hopCertificateValid != false)
         ? _inspectTlsCertificate(
             currentUri.host,
             currentUri.hasPort ? currentUri.port : 443,
           )
-        : Future.value((valid: null as bool?, warning: null as String?));
+        : Future.value((
+            valid: hopCertificateValid,
+            warning: hopCertificateWarning,
+          ));
 
     var webRiskThreats = const <String>[];
     DateTime? domainRegisteredAt;
@@ -201,10 +348,11 @@ class DomainValidator {
     var urlhausChecked = false;
     String? urlhausThreat;
 
-    if (checkOnline) {
-      final webRiskFuture = _checkWebRisk(currentUri.toString());
+    if (checkOnline && !blockedPrivateTarget) {
+      final lookupUrl = currentUri.removeFragment().toString();
+      final webRiskFuture = _checkWebRisk(lookupUrl);
       final rdapFuture = _checkRdapRegistrationDate(currentUri.host);
-      final urlhausFuture = _checkUrlhaus(currentUri.toString());
+      final urlhausFuture = _checkUrlhaus(lookupUrl);
       final onlineResult = await webRiskFuture;
       domainRegisteredAt = await rdapFuture;
       final urlhausResult = await urlhausFuture;
@@ -223,38 +371,27 @@ class DomainValidator {
     final tlsResult = await tlsFuture;
 
     final baseResult = _evaluateUri(
-      originalUrl: trimmed,
+      originalUrl: extracted,
       finalUri: currentUri,
       redirectChain: redirectChain,
       networkError: networkError,
       extraWarning: nonWebWarning,
       webRiskThreats: webRiskThreats,
       onlineCheckUsed: onlineCheckUsed,
+      onlineCheckRequested: checkOnline,
       domainRegisteredAt: domainRegisteredAt,
       certificateValid: tlsResult.valid,
       certificateWarning: tlsResult.warning,
       urlhausChecked: urlhausChecked,
       urlhausThreat: urlhausThreat,
+      downgradedFromHttps: downgradedFromHttps,
+      blockedPrivateTarget: blockedPrivateTarget,
     );
 
     if (checkOnline && isGeminiConfigured && baseResult.warnings.isNotEmpty) {
       final aiExplanation = await _generatePlainEnglishExplanation(baseResult);
       if (aiExplanation != null && aiExplanation.isNotEmpty) {
-        return DomainValidationResult(
-          originalUrl: baseResult.originalUrl,
-          finalUrl: baseResult.finalUrl,
-          domain: baseResult.domain,
-          riskLevel: baseResult.riskLevel,
-          warnings: baseResult.warnings,
-          redirectChain: baseResult.redirectChain,
-          networkError: baseResult.networkError,
-          onlineCheckUsed: baseResult.onlineCheckUsed,
-          domainRegisteredAt: baseResult.domainRegisteredAt,
-          aiExplanation: aiExplanation,
-          certificateValid: baseResult.certificateValid,
-          urlhausChecked: baseResult.urlhausChecked,
-          cleanedUrl: baseResult.cleanedUrl,
-        );
+        return baseResult.copyWith(aiExplanation: aiExplanation);
       }
     }
 
@@ -558,24 +695,52 @@ class DomainValidator {
   }
 
   static const _protectedBrands = <String, ({String label, Set<String> domains})>{
-    'paypal': (label: 'PayPal', domains: {'paypal.com', 'paypal.me'}),
+    'paypal': (
+      label: 'PayPal',
+      domains: {'paypal.com', 'paypal.me', 'paypal.com.au'},
+    ),
     'apple': (
       label: 'Apple',
-      domains: {'apple.com', 'icloud.com', 'apple.co'},
+      domains: {'apple.com', 'icloud.com', 'apple.co', 'apple.com.au'},
     ),
     'microsoft': (
       label: 'Microsoft',
-      domains: {'microsoft.com', 'live.com', 'office.com', 'outlook.com'},
+      domains: {
+        'microsoft.com',
+        'live.com',
+        'office.com',
+        'outlook.com',
+        'microsoft.com.au',
+      },
     ),
     'amazon': (
       label: 'Amazon',
-      domains: {'amazon.com', 'amazon.com.au', 'amzn.to'},
+      domains: {
+        'amazon.com',
+        'amazon.com.au',
+        'amazon.co.uk',
+        'amazon.ca',
+        'amazon.de',
+        'amazon.co.jp',
+        'amzn.to',
+      },
     ),
     'google': (
       label: 'Google',
-      domains: {'google.com', 'google.com.au', 'accounts.google.com'},
+      domains: {
+        'google.com',
+        'google.com.au',
+        'google.co.uk',
+        'google.ca',
+        'youtube.com',
+        'youtu.be',
+        'gmail.com',
+      },
     ),
-    'netflix': (label: 'Netflix', domains: {'netflix.com'}),
+    'netflix': (
+      label: 'Netflix',
+      domains: {'netflix.com', 'netflix.com.au'},
+    ),
     'facebook': (label: 'Facebook', domains: {'facebook.com', 'fb.com'}),
     'instagram': (label: 'Instagram', domains: {'instagram.com'}),
     'whatsapp': (label: 'WhatsApp', domains: {'whatsapp.com', 'wa.me'}),
@@ -599,12 +764,145 @@ class DomainValidator {
     ),
     'telstra': (label: 'Telstra', domains: {'telstra.com.au', 'telstra.com'}),
     'optus': (label: 'Optus', domains: {'optus.com.au'}),
-    'dhl': (label: 'DHL', domains: {'dhl.com', 'dhl.com.au'}),
-    'fedex': (label: 'FedEx', domains: {'fedex.com'}),
+    'dhl': (label: 'DHL', domains: {'dhl.com', 'dhl.com.au', 'dhl.co.uk'}),
+    'fedex': (label: 'FedEx', domains: {'fedex.com', 'fedex.com.au'}),
     'nab': (label: 'NAB', domains: {'nab.com.au'}),
     'anz': (label: 'ANZ', domains: {'anz.com.au', 'anz.com'}),
     'ato': (label: 'ATO', domains: {'ato.gov.au'}),
   };
+
+  static const _phishingContextKeywords = {
+    'login',
+    'signin',
+    'verify',
+    'secure',
+    'security',
+    'account',
+    'update',
+    'support',
+    'billing',
+    'confirm',
+    'auth',
+    'portal',
+    'online',
+    'track',
+    'parcel',
+    'delivery',
+    'refund',
+    'claim',
+    'service',
+    'help',
+    'pay',
+    'web',
+    'mail',
+    'id',
+  };
+
+  static final _digitRegex = RegExp(r'\d');
+  static final _nonAsciiRegex = RegExp(r'[^\x00-\x7F]');
+
+  Future<void> _discardStream(http.StreamedResponse response) async {
+    final sub = response.stream.listen((_) {}, onError: (_) {});
+    await sub.cancel();
+  }
+
+  String _stripIpv6Brackets(String host) {
+    final trimmed = host.trim().toLowerCase();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']') && trimmed.length > 2) {
+      return trimmed.substring(1, trimmed.length - 1);
+    }
+    return trimmed;
+  }
+
+  bool _isPrivateOrLocalHostName(String host) {
+    var normalized = _stripIpv6Brackets(host);
+    while (normalized.endsWith('.')) {
+      normalized = normalized.substring(0, normalized.length - 1);
+    }
+    if (normalized.isEmpty) return true;
+    if (normalized == 'localhost' ||
+        normalized.endsWith('.localhost') ||
+        normalized.endsWith('.local') ||
+        normalized.endsWith('.internal')) {
+      return true;
+    }
+    final parsedIp = InternetAddress.tryParse(normalized);
+    if (parsedIp != null) {
+      return _isDisallowedAddress(parsedIp);
+    }
+    return false;
+  }
+
+  bool _isDisallowedAddress(InternetAddress addr) {
+    if (addr.isLoopback || addr.isLinkLocal || addr.isMulticast) {
+      return true;
+    }
+    final bytes = addr.rawAddress;
+    if (addr.type == InternetAddressType.IPv4 && bytes.length == 4) {
+      return _isDisallowedIpv4Bytes(bytes);
+    }
+    if (addr.type == InternetAddressType.IPv6 && bytes.length == 16) {
+      final allZero = bytes.every((b) => b == 0);
+      if (allZero) return true;
+      final isLoopback = bytes.sublist(0, 15).every((b) => b == 0) &&
+          bytes[15] == 1;
+      if (isLoopback) return true;
+      // Unique local fc00::/7
+      if ((bytes[0] & 0xfe) == 0xfc) return true;
+      // Link-local fe80::/10
+      if (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80) return true;
+      // IPv4-mapped ::ffff:0:0/96
+      final isV4Mapped = bytes.sublist(0, 10).every((b) => b == 0) &&
+          bytes[10] == 0xff &&
+          bytes[11] == 0xff;
+      if (isV4Mapped) {
+        return _isDisallowedIpv4Bytes(bytes.sublist(12, 16));
+      }
+    }
+    return false;
+  }
+
+  bool _isDisallowedIpv4Bytes(List<int> bytes) {
+    final b0 = bytes[0];
+    final b1 = bytes[1];
+    if (b0 == 0) return true; // 0.0.0.0/8
+    if (b0 == 10) return true; // 10.0.0.0/8
+    if (b0 == 100 && b1 >= 64 && b1 <= 127) return true; // 100.64.0.0/10
+    if (b0 == 127) return true; // 127.0.0.0/8
+    if (b0 == 169 && b1 == 254) return true; // 169.254.0.0/16
+    if (b0 == 172 && b1 >= 16 && b1 <= 31) return true; // 172.16.0.0/12
+    if (b0 == 192 && b1 == 168) return true; // 192.168.0.0/16
+    if (b0 >= 224) return true; // Multicast & reserved
+    return false;
+  }
+
+  Future<bool> _isPrivateOrLocalTarget(String host) async {
+    if (_isPrivateOrLocalHostName(host)) return true;
+    final clean = _stripIpv6Brackets(host);
+    if (InternetAddress.tryParse(clean) != null) {
+      return false;
+    }
+    try {
+      final addresses = await InternetAddress.lookup(clean)
+          .timeout(const Duration(seconds: 1));
+      return addresses.any(_isDisallowedAddress);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _isPhishingCompound(String token, String normToken, String brand) {
+    final source = token.contains(brand)
+        ? token
+        : normToken.contains(brand)
+            ? normToken
+            : null;
+    if (source == null) return false;
+    final remainder = source.replaceAll(brand, '');
+    if (remainder.isEmpty) return true;
+    if (_digitRegex.hasMatch(remainder)) return true;
+    return _phishingContextKeywords.any(remainder.contains);
+  }
 
   String _normalizeLookalikes(String input) {
     return input
@@ -652,7 +950,6 @@ class DomainValidator {
         .where((t) => t.isNotEmpty)
         .toList();
     final primaryLabel = registrable.split('.').first;
-    final normalizedHost = _normalizeLookalikes(host);
     final normalizedPrimary = _normalizeLookalikes(primaryLabel);
 
     for (final entry in _protectedBrands.entries) {
@@ -662,20 +959,18 @@ class DomainValidator {
 
       final matchedToken = tokens.any((t) {
         final normT = _normalizeLookalikes(t);
-        if (brand.length <= 3) {
-          return t == brand || normT == brand;
+        if (t == brand || normT == brand) return true;
+        if (brand.length >= 5) {
+          return _isPhishingCompound(t, normT, brand);
         }
-        return t.contains(brand) || normT.contains(brand);
+        return false;
       });
-
-      final matchedSubdomain = brand.length >= 5 &&
-          (host.contains(brand) || normalizedHost.contains(brand));
 
       final matchedTypo = brand.length >= 5 &&
           (_levenshtein(primaryLabel, brand) <= 1 ||
               _levenshtein(normalizedPrimary, brand) <= 1);
 
-      if (matchedToken || matchedSubdomain || matchedTypo) {
+      if (matchedToken || matchedTypo) {
         final realSite = info.domains.first;
         return 'Looks like it may be pretending to be ${info.label} (real site is $realSite).';
       }
@@ -781,11 +1076,14 @@ class DomainValidator {
     String? extraWarning,
     List<String> webRiskThreats = const [],
     bool onlineCheckUsed = false,
+    bool onlineCheckRequested = false,
     DateTime? domainRegisteredAt,
     bool? certificateValid,
     String? certificateWarning,
     bool urlhausChecked = false,
     String? urlhausThreat,
+    bool downgradedFromHttps = false,
+    bool blockedPrivateTarget = false,
   }) {
     final warnings = <String>[];
     for (final threatType in webRiskThreats) {
@@ -828,6 +1126,20 @@ class DomainValidator {
     }
 
     final host = finalUri.host.toLowerCase();
+    final isPrivateTarget =
+        blockedPrivateTarget || _isPrivateOrLocalHostName(host);
+
+    if (isPrivateTarget) {
+      warnings.add(
+        'Points to a private or local network address ($host), which is unsafe to open.',
+      );
+    }
+
+    if (downgradedFromHttps) {
+      warnings.add(
+        'Downgraded from encrypted HTTPS to unencrypted HTTP during a redirect.',
+      );
+    }
 
     final brandWarning = _detectBrandImpersonation(host);
     if (brandWarning != null) {
@@ -839,7 +1151,7 @@ class DomainValidator {
       warnings.add(queryResult.openRedirectWarning!);
     }
 
-    if (finalUri.scheme != 'https') {
+    if (finalUri.scheme != 'https' && !downgradedFromHttps) {
       warnings.add('Connection is not encrypted (uses HTTP instead of HTTPS).');
     }
 
@@ -853,9 +1165,16 @@ class DomainValidator {
       warnings.add('Uses a raw IP address instead of a domain name.');
     }
 
+    final hasHomographHost = host.contains('xn--') ||
+        _nonAsciiRegex.hasMatch(host) ||
+        host.contains('%');
     if (host.contains('xn--')) {
       warnings.add(
         'Uses Punycode (xn--), which can disguise lookalike characters.',
+      );
+    } else if (_nonAsciiRegex.hasMatch(host) || host.contains('%')) {
+      warnings.add(
+        'Uses non-ASCII or encoded characters in the web address, which can disguise lookalike domains.',
       );
     }
 
@@ -884,16 +1203,31 @@ class DomainValidator {
         urlhausThreat != null ||
         certificateValid == false ||
         brandWarning != null ||
+        isPrivateTarget ||
+        downgradedFromHttps ||
         isVeryNewDomain ||
         finalUri.userInfo.isNotEmpty ||
         _ipv4Regex.hasMatch(host) ||
-        host.contains('xn--')) {
+        hasHomographHost) {
       riskLevel = RiskLevel.high;
     } else if (warnings.isNotEmpty) {
       riskLevel = RiskLevel.caution;
     } else {
       riskLevel = RiskLevel.safe;
     }
+
+    final structureIssuesFound = extraWarning != null ||
+        brandWarning != null ||
+        isPrivateTarget ||
+        downgradedFromHttps ||
+        queryResult.openRedirectWarning != null ||
+        finalUri.userInfo.isNotEmpty ||
+        _ipv4Regex.hasMatch(host) ||
+        host.contains(':') ||
+        hasHomographHost ||
+        labels.length > 4 ||
+        (labels.isNotEmpty && _highRiskTlds.contains(labels.last)) ||
+        redirectChain.length > 1;
 
     return DomainValidationResult(
       originalUrl: originalUrl,
@@ -904,10 +1238,13 @@ class DomainValidator {
       redirectChain: redirectChain,
       networkError: networkError,
       onlineCheckUsed: onlineCheckUsed,
+      onlineCheckRequested: onlineCheckRequested,
       domainRegisteredAt: domainRegisteredAt,
       certificateValid: certificateValid,
       urlhausChecked: urlhausChecked,
       cleanedUrl: queryResult.cleanedUrl,
+      registrableDomain: _extractRegistrableDomain(host),
+      structureIssuesFound: structureIssuesFound,
     );
   }
 
@@ -1018,11 +1355,5 @@ Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings
     }
   }
 
-  Uri? _parseUri(String input) {
-    final withScheme = input.contains('://') ? input : 'https://$input';
-    final uri = Uri.tryParse(withScheme);
-    if (uri == null) return null;
-    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
-    return uri;
-  }
+  Uri? _parseUri(String input) => _parseStaticUri(input);
 }
