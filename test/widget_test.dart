@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:beforeclick/main.dart';
+import 'package:beforeclick/onboarding/onboarding_flow_page.dart';
 import 'package:beforeclick/services/domain_validator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -234,5 +235,79 @@ void main() {
         RiskLevel.high);
     expect(validator.validateLocal('https://arnazon-support.com').riskLevel,
         RiskLevel.high);
+  });
+
+  testWidgets('OnboardingFlowPage walks through all 4 screens cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var continuedFree = false;
+    SubscriptionPlan? selectedPlan;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OnboardingFlowPage(
+          onContinueFree: () => continuedFree = true,
+          onStartTrial: (plan) => selectedPlan = plan,
+          onOpenShareSheetGuide: () async {},
+          onPasteOwnLink: () {},
+        ),
+      ),
+    );
+
+    // Screen 1: Value proposition
+    expect(
+      find.text('Check any suspicious link or QR code before you open it.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Screen 2: Privacy & zero-bloat comparison
+    expect(find.text('Protection without the bloat.'), findsOneWidget);
+    expect(find.text('No VPN'), findsOneWidget);
+    expect(find.text('No SMS snooping'), findsOneWidget);
+    expect(find.text('No account required'), findsOneWidget);
+    await tester.tap(find.text('See How It Works'));
+    await tester.pumpAndSettle();
+
+    // Screen 3: Instant try demo
+    expect(find.text('Try it right now in 2 seconds.'), findsOneWidget);
+    await tester.tap(find.text('Test a Real Scam Pattern'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('HIGH RISK — RED LIGHT'), findsOneWidget);
+    expect(find.text('In plain English'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    // Screen 4: Soft paywall (Emergency Kit framing)
+    expect(
+      find.text('Keep LinkSniff ready for when you need it.'),
+      findsOneWidget,
+    );
+    expect(find.text('\$19.99 AUD one-time'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Pro (Annual)'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('\$9.99/yr AUD'), findsOneWidget);
+
+    await tester.tap(find.text('Pro (Annual)'));
+    await tester.pump();
+    await tester.tap(find.text('Get Pro — \$9.99/yr AUD'));
+    await tester.pump();
+    expect(selectedPlan, SubscriptionPlan.annual);
+
+    await tester.tap(find.text('Continue with Free Plan (5 scans/mo)'));
+    await tester.pump();
+    expect(continuedFree, isTrue);
+    expect(tester.takeException(), isNull);
   });
 }

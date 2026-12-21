@@ -31,7 +31,7 @@ import UIKit
           return
         }
         if call.method == "getInitialSharedUrl" {
-          let url = self.pendingSharedUrl ?? self.consumeSharedDefaults()
+          let url = self.pendingSharedUrl ?? self.consumeShortcutUrl() ?? self.consumeSharedDefaults()
           self.pendingSharedUrl = nil
           result(url)
         } else if call.method == "shareApp" {
@@ -39,6 +39,10 @@ import UIKit
           let customText = args?["text"] as? String
           let customUrl = args?["url"] as? String
           self.presentShareSheet(customText: customText, customUrl: customUrl, result: result)
+        } else if call.method == "openShareSheetGuide" {
+          let args = call.arguments as? [String: Any]
+          let urlString = args?["url"] as? String
+          self.presentShareSheetGuide(urlString: urlString, result: result)
         } else if call.method == "getClipboardText" {
           let text = UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString
           result(text?.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -48,11 +52,23 @@ import UIKit
           let pinned = call.arguments as? Bool ?? false
           UserDefaults.standard.set(pinned, forKey: "shareSheetPinned")
           result(nil)
+        } else if call.method == "getHasSeenOnboarding" {
+          result(UserDefaults.standard.bool(forKey: "hasSeenOnboarding"))
+        } else if call.method == "setHasSeenOnboarding" {
+          let seen = call.arguments as? Bool ?? false
+          UserDefaults.standard.set(seen, forKey: "hasSeenOnboarding")
+          result(nil)
         } else if call.method == "getOnlineCheckEnabled" {
           result(UserDefaults.standard.bool(forKey: "onlineCheckEnabled"))
         } else if call.method == "setOnlineCheckEnabled" {
           let enabled = call.arguments as? Bool ?? false
           UserDefaults.standard.set(enabled, forKey: "onlineCheckEnabled")
+          result(nil)
+        } else if call.method == "getFreeOnlineChecksUsed" {
+          result(UserDefaults.standard.integer(forKey: "freeOnlineChecksUsed"))
+        } else if call.method == "setFreeOnlineChecksUsed" {
+          let count = call.arguments as? Int ?? 0
+          UserDefaults.standard.set(count, forKey: "freeOnlineChecksUsed")
           result(nil)
         } else if call.method == "getScanLogs" {
           result(UserDefaults.standard.string(forKey: "scanLogs"))
@@ -106,7 +122,8 @@ import UIKit
     open url: URL,
     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    if url.scheme?.lowercased().hasPrefix("sharemedia-") == true {
+    let scheme = url.scheme?.lowercased() ?? ""
+    if scheme.hasPrefix("sharemedia-") || scheme == "linksniff" {
       handleIncomingShareURL(url)
       return true
     }
@@ -114,16 +131,23 @@ import UIKit
   }
 
   func handleIncomingShareURL(_ url: URL) {
-    guard let extracted = extractSharedUrl(from: url) ?? consumeSharedDefaults(),
+    guard let extracted = extractSharedUrl(from: url) ?? consumeShortcutUrl() ?? consumeSharedDefaults(),
           !extracted.isEmpty else {
       return
     }
+    _ = consumeShortcutUrl()
     _ = consumeSharedDefaults()
-    pendingSharedUrl = extracted
+    enqueueIncomingUrl(extracted)
+  }
+
+  func enqueueIncomingUrl(_ extracted: String) {
+    let trimmed = extracted.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    pendingSharedUrl = trimmed
 
     DispatchQueue.main.async { [weak self] in
       guard let self = self, let channel = self.shareChannel else { return }
-      channel.invokeMethod("onSharedUrl", arguments: extracted)
+      channel.invokeMethod("onSharedUrl", arguments: trimmed)
       self.pendingSharedUrl = nil
     }
   }
@@ -269,6 +293,36 @@ import UIKit
     }
   }
 
+  private func presentShareSheetGuide(
+    urlString: String?,
+    result: @escaping FlutterResult
+  ) {
+    DispatchQueue.main.async {
+      guard let rootVc = self.topMostViewController() else {
+        result(FlutterError(code: "no_presenter", message: "Unable to open share sheet.", details: nil))
+        return
+      }
+      let target = (urlString?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+        ? urlString!.trimmingCharacters(in: .whitespacesAndNewlines)
+        : "https://example.com"
+      let sampleUrl = URL(string: target) ?? URL(string: "https://example.com")!
+      let activityVc = UIActivityViewController(activityItems: [sampleUrl], applicationActivities: nil)
+      var didReply = false
+      activityVc.completionWithItemsHandler = { _, completed, _, _ in
+        guard !didReply else { return }
+        didReply = true
+        DispatchQueue.main.async {
+          result(completed)
+        }
+      }
+      if let popover = activityVc.popoverPresentationController {
+        popover.sourceView = rootVc.view
+        popover.sourceRect = CGRect(x: rootVc.view.bounds.midX, y: rootVc.view.bounds.midY, width: 1, height: 1)
+      }
+      rootVc.present(activityVc, animated: true)
+    }
+  }
+
   private func topMostViewController() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
@@ -283,10 +337,28 @@ import UIKit
   }
 
   private func extractSharedUrl(from url: URL) -> String? {
+    if url.scheme?.lowercased() == "linksniff" {
+      if let components = URLComponents(url: url, resolvingAgainstBaseURL: false), let param = components.queryItems?.first(where: { $0.name == "url" })?.value {
+        let trimmed = param.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+      }
+      return nil
+    }
     let abs = url.absoluteString
     guard let range = abs.range(of: "dataUrl=") else { return nil }
     let encoded = String(abs[range.upperBound...])
     return encoded.removingPercentEncoding?.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  private func consumeShortcutUrl() -> String? {
+    guard let defaults = UserDefaults(suiteName: appGroupId),
+          let value = defaults.string(forKey: LinkSniffSharedBridge.shortcutUrlKey) else {
+      return nil
+    }
+    defaults.removeObject(forKey: LinkSniffSharedBridge.shortcutUrlKey)
+    defaults.synchronize()
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
   }
 
   private func consumeSharedDefaults() -> String? {

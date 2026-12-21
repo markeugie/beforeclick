@@ -78,6 +78,7 @@
     <key>CFBundleURLSchemes</key>
     <array>
       <string>ShareMedia-$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+      <string>linksniff</string>
     </array>
   </dict>
 </array>

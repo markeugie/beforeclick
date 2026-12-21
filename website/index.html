@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkSniff — Sniff out phishy links before you tap</title>
+  <meta
+    name="description"
+    content="Check suspicious SMS, email, and marketplace links in 2 seconds with LinkSniff. Powered by on-device checks, Google Web Risk, URLhaus, and domain age lookups."
+  />
+  <link rel="icon" type="image/png" href="assets/linksniff_icon.png" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f0f4f9;
+      --card: #ffffff;
+      --ink: #1f1f1f;
+      --ink-muted: #444746;
+      --border: #dde3ea;
+      --primary: #0b57d0;
+      --on-primary: #ffffff;
+      --tip-bg: #e8f0fe;
+      --safe-bg: #e6f4ea;
+      --safe-fg: #137333;
+      --high-bg: #fce8e6;
+      --high-fg: #c5221f;
+      --phone-bezel: #181c21;
+      --shadow: 0 20px 45px rgba(11, 87, 208, 0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101418;
+        --surface: #1e242b;
+        --card: #14181d;
+        --ink: #e8eaed;
+        --ink-muted: #aab2bc;
+        --border: #2d353f;
+        --primary: #8ab4f8;
+        --on-primary: #062e6f;
+        --tip-bg: #192434;
+        --safe-bg: #132d1b;
+        --safe-fg: #81c995;
+        --high-bg: #3b1514;
+        --high-fg: #f28b82;
+        --phone-bezel: #07090c;
+        --shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    body {
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 12px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: block;
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--on-primary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 48px 0 36px;
+      text-align: center;
+    }
+
+    .hero-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 6vw, 3.35rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      max-width: 720px;
+      margin: 0 auto 16px;
+      background: linear-gradient(120deg, #1a73e8, #6366f1);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      font-size: clamp(1rem, 2.5vw, 1.2rem);
+      color: var(--ink-muted);
+      max-width: 560px;
+      margin: 0 auto 28px;
+    }
+
+    /* Store Badges */
+    .store-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .store-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 22px;
+      border-radius: 14px;
+      background: #111418;
+      color: #ffffff;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      min-width: 192px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .store-btn:hover {
+      transform: translateY(-2px);
+      opacity: 0.94;
+    }
+
+    .store-btn svg {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .store-btn .meta {
+      text-align: left;
+      line-height: 1.2;
+    }
+
+    .store-btn .small {
+      display: block;
+      font-size: 0.7rem;
+      opacity: 0.8;
+    }
+
+    .store-btn .large {
+      display: block;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .store-note {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    /* Screens Section */
+    .section {
+      padding: 40px 0 56px;
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .section-header h2 {
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+
+    .section-header p {
+      color: var(--ink-muted);
+      font-size: 1rem;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 20px 12px;
+      margin: 0 -20px 18px;
+      justify-content: safe center;
+      scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .screens-track {
+      display: flex;
+      gap: 20px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      padding: 8px 20px 24px;
+      margin: 0 -20px;
+      scrollbar-width: thin;
+    }
+
+    .screen-card {
+      flex: 0 0 min(86vw, 310px);
+      scroll-snap-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .screen-label {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink);
+      text-align: center;
+    }
+
+    .phone {
+      width: 100%;
+      height: 580px;
+      background: var(--bg);
+      border: 10px solid var(--phone-bezel);
+      border-radius: 40px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .notch {
+      width: 96px;
+      height: 20px;
+      background: var(--phone-bezel);
+      border-radius: 0 0 14px 14px;
+      margin: 0 auto;
+      flex-shrink: 0;
+    }
+
+    .phone-body {
+      flex: 1;
+      padding: 14px 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scrollbar-width: none;
+    }
+
+    .phone-body::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Screen 1: Splash */
+    .splash-body {
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      padding-top: 120px;
+      padding-bottom: 24px;
+    }
+
+    .splash-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .splash-icon {
+      width: 82px;
+      height: 82px;
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.96); }
+      50% { transform: scale(1.03); }
+    }
+
+    .splash-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .splash-bottom {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .progress-bar {
+      width: 110px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar span {
+      display: block;
+      width: 55%;
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      animation: slide 1.6s ease-in-out infinite;
+    }
+
+    @keyframes slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(200%); }
+    }
+
+    .watchdog-msg {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      min-height: 20px;
+    }
+
+    /* Common Phone UI bits */
+    .p-steps {
+      display: flex;
+      gap: 5px;
+      padding: 0 24px 4px;
+    }
+
+    .p-steps span {
+      flex: 1;
+      height: 3.5px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    .p-steps span.on {
+      background: var(--primary);
+    }
+
+    .p-h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .p-sub {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      line-height: 1.38;
+    }
+
+    .p-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .p-card-white {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+    }
+
+    .p-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-top: 6px;
+      word-break: break-all;
+    }
+
+    .p-btn {
+      width: 100%;
+      border: none;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--on-primary);
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-align: center;
+      margin-top: auto;
+    }
+
+    .p-btn-outline {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      padding: 9px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .verdict-high {
+      background: var(--high-bg);
+      color: var(--high-fg);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .verdict-high .badge {
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .verdict-high .headline {
+      font-size: 0.96rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .scan-box {
+      background: var(--safe-bg);
+      border-radius: 13px;
+      padding: 9px 10px;
+      margin-top: 8px;
+      font-size: 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .scan-box .title {
+      color: var(--safe-fg);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--safe-fg);
+      display: inline-block;
+    }
+
+    .check-bad { color: var(--high-fg); }
+    .check-ok { color: var(--safe-fg); }
+
+    .bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: var(--ink);
+    }
+
+    .bullets li {
+      display: flex;
+      gap: 6px;
+      line-height: 1.3;
+    }
+
+    /* Share Sheet GIF */
+    .gif-wrap {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+      flex: 1;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gif-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .step-mini {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 0.68rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Home Screen */
+    .home-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .home-header img {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .mini-pill {
+      background: var(--card);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .toggle-card {
+      background: var(--safe-bg);
+      border-radius: 14px;
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toggle-card strong {
+      font-size: 0.74rem;
+      display: block;
+    }
+
+    .toggle-card small {
+      font-size: 0.64rem;
+      color: var(--ink-muted);
+      line-height: 1.25;
+      display: block;
+    }
+
+    .fake-switch {
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--safe-fg);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .fake-switch::after {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--card);
+      position: absolute;
+      top: 3px;
+      right: 3px;
+    }
+
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tool-tile {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 0.62rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    /* Paywall */
+    .plan-card {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      border-radius: 15px;
+      padding: 12px;
+      position: relative;
+    }
+
+    .plan-card.selected {
+      background: var(--tip-bg);
+      border-color: var(--primary);
+    }
+
+    .plan-badge {
+      position: absolute;
+      top: -9px;
+      right: 12px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 0.58rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    .plan-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .plan-sub {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Features */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .feature-card p {
+      color: var(--ink-muted);
+      font-size: 0.94rem;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+    }
+
+    footer .store-buttons {
+      margin: 18px 0 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="assets/linksniff_icon.png" alt="LinkSniff app icon" />
+        <span>LinkSniff</span>
+      </a>
+      <a class="nav-cta" href="#download">Get the app</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="download">
+      <div class="container">
+        <img class="hero-icon" src="assets/linksniff_icon.png" alt="LinkSniff watchdog icon" />
+        <h1>Sniff out phishy links before you tap</h1>
+        <p>
+          Check suspicious texts, emails, and marketplace links in 2 seconds.
+          Instant protection straight from your Share Sheet—with zero ads and zero tracking.
+        </p>
+
+        <div class="store-buttons">
+          <!-- TODO: Replace href with your live Apple App Store URL -->
+          <a class="store-btn" href="#" aria-label="Download LinkSniff on the App Store (coming soon)">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.08-.52 2.72-1.3z"/>
+            </svg>
+            <span class="meta">
+              <span class="small">Download on the</span>
+              <span class="large">App Store</span>
+            </span>
+          </a>
+
+          <!-- TODO: Replace href with your live Google Play Store URL -->
+          <a class="store-btn" href="#" aria-label="Get LinkSniff on Google Play (coming soon)">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3.61 1.814L13.793 12 3.61 22.186a1.99 1.99 0 0 1-.61-1.43V3.244c0-.544.222-1.052.61-1.43zm11.203 11.204l2.747 2.748-11.21 6.36 8.463-9.108zm0-2.036L6.35 1.874l11.21 6.36-2.747 2.748zm3.792-.72l2.14 1.214c.84.476.84 1.572 0 2.048l-2.14 1.214-2.77-2.738 2.77-2.738z"/>
+            </svg>
+            <span class="meta">
+              <span class="small">Get it on</span>
+              <span class="large">Google Play</span>
+            </span>
+          </a>
+        </div>
+        <p class="store-note">Placeholder links — replace with your live App Store &amp; Google Play URLs before launch.</p>
+      </div>
+    </section>
+
+    <section class="section" id="screens">
+      <div class="container">
+        <div class="section-header">
+          <h2>Every screen inside LinkSniff</h2>
+          <p>Swipe through the current app flow—from waking up the watchdog to 1-tap Share Sheet scanning.</p>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="App screens">
+          <button class="tab-btn active" data-target="screen-splash" type="button">1. Splash</button>
+          <button class="tab-btn" data-target="screen-scan" type="button">2. Live Scan</button>
+          <button class="tab-btn" data-target="screen-share" type="button">3. Share Sheet</button>
+          <button class="tab-btn" data-target="screen-home" type="button">4. Home Checker</button>
+          <button class="tab-btn" data-target="screen-paywall" type="button">5. Pro Plans</button>
+        </div>
+
+        <div class="screens-track" id="screensTrack">
+          <!-- Screen 1: Splash -->
+          <div class="screen-card" id="screen-splash">
+            <div class="phone">
+              <div class="notch"></div>
+              <div class="phone-body splash-body">
+                <div class="splash-center">
+                  <img class="splash-icon" src="assets/linksniff_icon.png" alt="LinkSniff splash icon" />
+                  <div class="splash-title">LinkSniff</div>
+                </div>
+                <div class="splash-bottom">
+                  <div class="progress-bar"><span></span></div>
+                  <div class="watchdog-msg" id="watchdogMsg">Waking up the watchdog…</div>
+                  <div class="p-btn">Start sniffing</div>
+                </div>
+              </div>
+            </div>
+            <div class="screen-label">1. Loading &amp; Watchdog Splash</div>
+          </div>
+
+          <!-- Screen 2: Live Wow Scan -->
+          <div class="screen-card" id="screen-scan">
+            <div class="phone">
+              <div class="notch"></div>
+              <div class="phone-body">
+                <div class="p-steps">
+                  <span class="on"></span>
+                  <span></span>
+                  <span></span>
+                </div>
+                <div class="p-h1">Test LinkSniff right now</div>
+                <div class="p-card">
+                  <div style="font-size:0.7rem;color:var(--ink-muted);font-weight:600;">Sample scam link</div>
+                  <div class="p-input">auspost-parcel-redelivery[.]com</div>
+                </div>
+                <div class="p-card-white">
+                  <div class="verdict-high">
+                    <div class="badge">HIGH RISK — PHISHING DETECTED</div>
+                    <div class="headline">Do not open this link.</div>
+                  </div>
+                  <div class="scan-box">
+                    <div class="title"><span class="dot"></span> Deep Scan • Online &amp; Local</div>
+                    <div class="check-bad">⚠ Structure, lookalikes &amp; redirects: Issues found</div>
+                    <div class="check-bad">✕ HTTPS certificate: Invalid or suspicious</div>
+                    <div class="check-bad">✕ Google Web Risk: Flagged</div>
+                    <div class="check-ok">✓ URLhaus: Verified</div>
+                    <div class="check-bad">! Domain age: Registered 2 days ago</div>
+                  </div>
+                  <div style="font-size:0.7rem;font-weight:700;margin:8px 0 4px;">What we noticed</div>
+                  <ul class="bullets">
+                    <li><span>•</span><span>Flagged by Google Web Risk for social engineering</span></li>
+                    <li><span>•</span><span>Impersonates Australia Post on an unofficial domain</span></li>
+                    <li><span>•</span><span>Likely designed to steal card or login details</span></li>
+                  </ul>
+                </div>
+                <div class="p-btn">Check links straight from Messages</div>
+              </div>
+            </div>
+            <div class="screen-label">2. Live “Wow” Scam Scan</div>
+          </div>
+
+          <!-- Screen 3: Pin to Share Sheet with Real GIF -->
+          <div class="screen-card" id="screen-share">
+            <div class="phone">
+              <div class="notch"></div>
+              <div class="phone-body">
+                <div style="font-size:0.95rem;font-weight:700;">Pin LinkSniff in 3 taps</div>
+                <div class="p-card" style="display:flex;flex-direction:column;gap:7px;padding:10px;">
+                  <div class="step-mini"><span class="step-num">1</span><span>Scroll right → tap More (•••)</span></div>
+                  <div class="step-mini"><span class="step-num">2</span><span>Tap Edit → green + LinkSniff</span></div>
+                  <div class="step-mini"><span class="step-num">3</span><span>Tap Done to save to Favorites</span></div>
+                </div>
+                <div class="gif-wrap">
+                  <img src="assets/pin_share_sheet.gif" alt="Walkthrough showing how to pin LinkSniff to the iOS Share Sheet" />
+                </div>
+                <div class="p-btn">Open Share Sheet</div>
+              </div>
+            </div>
+            <div class="screen-label">3. Live Share Sheet Guide (GIF)</div>
+          </div>
+
+          <!-- Screen 4: Home Link Checker -->
+          <div class="screen-card" id="screen-home">
+            <div class="phone">
+              <div class="notch"></div>
+              <div class="phone-body">
+                <div class="home-header">
+                  <img src="assets/linksniff_icon.png" alt="LinkSniff" />
+                  <span>LinkSniff</span>
+                </div>
+                <div style="font-size:1.18rem;font-weight:800;letter-spacing:-0.02em;background:linear-gradient(120deg,#1a73e8,#6366f1);-webkit-background-clip:text;background-clip:text;color:transparent;">
+                  Sniff out phishy links
+                </div>
+                <div class="p-sub">Paste, scan a QR code, or share straight from any message or browser.</div>
+                <div class="p-card">
+                  <div style="font-size:0.78rem;color:var(--ink-muted);">Paste or type a website link...</div>
+                  <div class="pill-row">
+                    <span class="mini-pill">Paste</span>
+                    <span class="mini-pill">Scan QR</span>
+                  </div>
+                </div>
+                <div class="toggle-card">
+                  <div>
+                    <strong>Online Safety Check</strong>
+                    <small>On: Web Risk, URLhaus &amp; domain age • 10 of 10 free left</small>
+                  </div>
+                  <span class="fake-switch"></span>
+                </div>
+                <div class="p-card">
+                  <div style="font-size:0.74rem;font-weight:700;">Data Breach &amp; Safety Checks</div>
+                  <div class="tools-grid">
+                    <div class="tool-tile">Cyber.gov.au</div>
+                    <div class="tool-tile">Email Breach</div>
+                    <div class="tool-tile">Passwords</div>
+                    <div class="tool-tile">Mozilla Monitor</div>
+                    <div class="tool-tile">Safe Browsing</div>
+                    <div class="tool-tile">VirusTotal</div>
+                  </div>
+                </div>
+                <div class="p-card">
+                  <div style="font-size:0.74rem;font-weight:700;">Recent Scans</div>
+                  <div style="font-size:0.68rem;color:var(--ink-muted);margin-top:4px;">No links scanned yet.</div>
+                </div>
+              </div>
+            </div>
+            <div class="screen-label">4. Homepage &amp; 10 Free Online Checks</div>
+          </div>
+
+          <!-- Screen 5: Paywall -->
+          <div class="screen-card" id="screen-paywall">
+            <div class="phone">
+              <div class="notch"></div>
+              <div class="phone-body">
+                <div style="text-align:right;font-size:0.66rem;color:var(--ink-muted);font-weight:600;">
+                  Continue with free basic checks
+                </div>
+                <div class="p-h1">Stop dodgy links before you tap</div>
+                <div class="p-sub">Instant protection for your phone—with zero ads and zero tracking.</div>
+                <div class="p-card">
+                  <ul class="bullets">
+                    <li><span class="check-ok">✓</span><span>1-tap Share Sheet scanning from Messages, Mail, and WhatsApp</span></li>
+                    <li><span class="check-ok">✓</span><span>Unlimited link checks powered by Google Web Risk</span></li>
+                    <li><span class="check-ok">✓</span><span>100% private — your links are never logged or sold</span></li>
+                  </ul>
+                </div>
+                <div class="plan-card selected">
+                  <span class="plan-badge">BEST VALUE</span>
+                  <div class="plan-title">A$19.99 one-time</div>
+                  <div class="plan-sub">Pay once, unlimited online checks forever</div>
+                </div>
+                <div class="plan-card">
+                  <div class="plan-title">7 Days Free, then A$12.99/year</div>
+                  <div class="plan-sub">Works out to A$1.08/month</div>
+                </div>
+                <div class="p-btn">Unlock Pro — A$19.99</div>
+                <div style="text-align:center;font-size:0.66rem;color:var(--ink-muted);">
+                  One-time payment. No subscription or renewal.
+                </div>
+              </div>
+            </div>
+            <div class="screen-label">5. Personalised Paywall</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0;">
+      <div class="container">
+        <div class="features">
+          <div class="feature-card">
+            <h3>On-device local checks</h3>
+            <p>Spot fake brand names, look-alike domains, and hidden tricks instantly—without leaving your phone.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Deep online scanning</h3>
+            <p>Includes 10 free online checks using Google Web Risk, URLhaus, redirect tracing, and domain age.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Private by design</h3>
+            <p>Zero ads, zero tracking, and no account required. Share links straight from Messages or Safari.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <strong>LinkSniff</strong> — Built to keep your links safe before you tap.
+      <div class="store-buttons">
+        <a class="store-btn" href="#" aria-label="Download on the App Store">
+          <span class="meta">
+            <span class="small">Download on the</span>
+            <span class="large">App Store</span>
+          </span>
+        </a>
+        <a class="store-btn" href="#" aria-label="Get it on Google Play">
+          <span class="meta">
+            <span class="small">Get it on</span>
+            <span class="large">Google Play</span>
+          </span>
+        </a>
+      </div>
+      <div>© 2026 LinkSniff. Hosted on Cloudflare Pages.</div>
+    </div>
+  </footer>
+
+  <script>
+    // Cycle watchdog messages on the splash mockup
+    const messages = [
+      "Waking up the watchdog…",
+      "Training the nose for phishy links…",
+      "Warming up the sniff test…",
+      "Putting scammers on a short leash…",
+      "Calibrating the bark-o-meter…",
+      "Sniffing out suspicious tails…"
+    ];
+    let idx = 0;
+    const msgEl = document.getElementById("watchdogMsg");
+    setInterval(() => {
+      idx = (idx + 1) % messages.length;
+      if (msgEl) msgEl.textContent = messages[idx];
+    }, 2000);
+
+    // Smooth-scroll screen showcase when tapping tabs
+    const tabs = document.querySelectorAll(".tab-btn");
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabs.forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+        const target = document.getElementById(btn.dataset.target);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+      });
+    });
+  </script>
+</body>
+</html>
