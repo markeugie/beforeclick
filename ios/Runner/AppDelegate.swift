@@ -2,29 +2,55 @@ import AVFoundation
 import Flutter
 import StoreKit
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  private let appGroupId = "group.app.beforeclick.beforeclick"
+  private let appGroupId = "group.app.linksniff.linksniff"
   private let sharedKey = "SharedKey"
-  private let tipProductIds = ["beforeclick_tip_coffee", "beforeclick_tip_lunch"]
+  private let tipProductIds = ["linksniff_tip_coffee", "linksniff_tip_lunch"]
+  private let proPersonalProductId = "com.app.linksniff.pro.personal"
+  private let proFamilyProductId = "com.app.linksniff.pro.family"
+  private var proProductIds: [String] { [proPersonalProductId, proFamilyProductId] }
+  private let isProEntitledKey = "isProEntitled"
+  private let proPlanIdKey = "proPlanId"
   private var shareChannel: FlutterMethodChannel?
   private var qrChannel: FlutterMethodChannel?
   private var tipsChannel: FlutterMethodChannel?
   private var pendingSharedUrl: String?
+  private var pendingQuickAction: String?
+
+  private static func currentYearMonth() -> String {
+    let formatter = DateFormatter()
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone.current
+    formatter.dateFormat = "yyyy-MM"
+    return formatter.string(from: Date())
+  }
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    enqueueQuickAction(shortcutItem.type)
+    completionHandler(true)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
-    if let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "BeforeClickShare")?.messenger() {
-      let channel = FlutterMethodChannel(name: "beforeclick/share", binaryMessenger: messenger)
+    if let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "LinkSniffShare")?.messenger() {
+      let channel = FlutterMethodChannel(name: "linksniff/share", binaryMessenger: messenger)
       channel.setMethodCallHandler { [weak self] call, result in
         guard let self = self else {
           result(nil)
@@ -34,6 +60,10 @@ import UIKit
           let url = self.pendingSharedUrl ?? self.consumeShortcutUrl() ?? self.consumeSharedDefaults()
           self.pendingSharedUrl = nil
           result(url)
+        } else if call.method == "getInitialQuickAction" {
+          let action = self.pendingQuickAction
+          self.pendingQuickAction = nil
+          result(action)
         } else if call.method == "shareApp" {
           let args = call.arguments as? [String: Any]
           let customText = args?["text"] as? String
@@ -44,13 +74,52 @@ import UIKit
           let urlString = args?["url"] as? String
           self.presentShareSheetGuide(urlString: urlString, result: result)
         } else if call.method == "getClipboardText" {
-          let text = UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString
-          result(text?.trimmingCharacters(in: .whitespacesAndNewlines))
+          let pasteboard = UIPasteboard.general
+          var parts: [String] = []
+          if let s = pasteboard.string, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(s)
+          } else if let list = pasteboard.strings, !list.isEmpty {
+            parts.append(contentsOf: list)
+          }
+          if let urlStr = pasteboard.url?.absoluteString, !urlStr.isEmpty {
+            parts.append(urlStr)
+          } else if let urls = pasteboard.urls, let first = urls.first?.absoluteString, !first.isEmpty {
+            parts.append(first)
+          }
+          let combined = parts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+          result(combined.isEmpty ? nil : combined)
+        } else if call.method == "hasClipboardUrl" {
+          if #available(iOS 14.0, *) {
+            UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { detection in
+              DispatchQueue.main.async {
+                switch detection {
+                case .success(let patterns):
+                  result(patterns.contains(.probableWebURL))
+                case .failure:
+                  result(false)
+                }
+              }
+            }
+          } else {
+            result(UIPasteboard.general.hasURLs)
+          }
         } else if call.method == "getShareSheetPinned" {
           result(UserDefaults.standard.bool(forKey: "shareSheetPinned"))
         } else if call.method == "setShareSheetPinned" {
           let pinned = call.arguments as? Bool ?? false
           UserDefaults.standard.set(pinned, forKey: "shareSheetPinned")
+          result(nil)
+        } else if call.method == "getHasUsedShareSheet" {
+          result(UserDefaults.standard.bool(forKey: "hasUsedShareSheet"))
+        } else if call.method == "setHasUsedShareSheet" {
+          let used = call.arguments as? Bool ?? false
+          UserDefaults.standard.set(used, forKey: "hasUsedShareSheet")
+          result(nil)
+        } else if call.method == "getPinBannerDismissed" {
+          result(UserDefaults.standard.bool(forKey: "pinBannerDismissed"))
+        } else if call.method == "setPinBannerDismissed" {
+          let dismissed = call.arguments as? Bool ?? false
+          UserDefaults.standard.set(dismissed, forKey: "pinBannerDismissed")
           result(nil)
         } else if call.method == "getHasSeenOnboarding" {
           result(UserDefaults.standard.bool(forKey: "hasSeenOnboarding"))
@@ -59,15 +128,25 @@ import UIKit
           UserDefaults.standard.set(seen, forKey: "hasSeenOnboarding")
           result(nil)
         } else if call.method == "getOnlineCheckEnabled" {
-          result(UserDefaults.standard.bool(forKey: "onlineCheckEnabled"))
+          let enabled = UserDefaults.standard.object(forKey: "onlineCheckEnabled") as? Bool ?? true
+          result(enabled)
         } else if call.method == "setOnlineCheckEnabled" {
           let enabled = call.arguments as? Bool ?? false
           UserDefaults.standard.set(enabled, forKey: "onlineCheckEnabled")
           result(nil)
         } else if call.method == "getFreeOnlineChecksUsed" {
-          result(UserDefaults.standard.integer(forKey: "freeOnlineChecksUsed"))
+          let currentMonth = Self.currentYearMonth()
+          let storedMonth = UserDefaults.standard.string(forKey: "freeOnlineChecksMonth")
+          if storedMonth != currentMonth {
+            UserDefaults.standard.set(currentMonth, forKey: "freeOnlineChecksMonth")
+            UserDefaults.standard.set(0, forKey: "freeOnlineChecksUsed")
+            result(0)
+          } else {
+            result(UserDefaults.standard.integer(forKey: "freeOnlineChecksUsed"))
+          }
         } else if call.method == "setFreeOnlineChecksUsed" {
           let count = call.arguments as? Int ?? 0
+          UserDefaults.standard.set(Self.currentYearMonth(), forKey: "freeOnlineChecksMonth")
           UserDefaults.standard.set(count, forKey: "freeOnlineChecksUsed")
           result(nil)
         } else if call.method == "getScanLogs" {
@@ -82,7 +161,7 @@ import UIKit
       }
       self.shareChannel = channel
 
-      let qr = FlutterMethodChannel(name: "beforeclick/qr", binaryMessenger: messenger)
+      let qr = FlutterMethodChannel(name: "linksniff/qr", binaryMessenger: messenger)
       qr.setMethodCallHandler { [weak self] call, result in
         guard let self = self else {
           result(nil)
@@ -96,7 +175,7 @@ import UIKit
       }
       self.qrChannel = qr
 
-      let tips = FlutterMethodChannel(name: "beforeclick/tips", binaryMessenger: messenger)
+      let tips = FlutterMethodChannel(name: "linksniff/tips", binaryMessenger: messenger)
       tips.setMethodCallHandler { [weak self] call, result in
         guard let self = self else {
           result(nil)
@@ -108,6 +187,16 @@ import UIKit
                   let args = call.arguments as? [String: Any],
                   let productId = args["productId"] as? String {
           self.purchaseTip(productId: productId, result: result)
+        } else if call.method == "loadProProducts" {
+          self.loadProProducts(result: result)
+        } else if call.method == "purchasePro",
+                  let args = call.arguments as? [String: Any],
+                  let productId = args["productId"] as? String {
+          self.purchasePro(productId: productId, result: result)
+        } else if call.method == "restorePurchases" {
+          self.restorePurchases(result: result)
+        } else if call.method == "getProStatus" {
+          self.getProStatus(result: result)
         } else {
           result(FlutterMethodNotImplemented)
         }
@@ -152,12 +241,216 @@ import UIKit
     }
   }
 
+  func enqueueQuickAction(_ actionType: String) {
+    let trimmed = actionType.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    pendingQuickAction = trimmed
+
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, let channel = self.shareChannel else { return }
+      channel.invokeMethod("onQuickAction", arguments: trimmed)
+      self.pendingQuickAction = nil
+    }
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.banner, .sound])
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if let url = response.notification.request.content.userInfo["url"] as? String,
+       !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      enqueueIncomingUrl(url)
+    }
+    completionHandler()
+  }
+
   private func listenForTipTransactions() {
     guard #available(iOS 15.0, *) else { return }
-    Task.detached {
+    Task.detached { [weak self] in
       for await result in Transaction.updates {
         if case .verified(let transaction) = result {
           await transaction.finish()
+          await self?.refreshAndNotifyProStatus()
+        }
+      }
+    }
+  }
+
+  private func cachedProSnapshot() -> (isPro: Bool, planId: String?) {
+    let isPro = UserDefaults.standard.bool(forKey: isProEntitledKey)
+    let planId = UserDefaults.standard.string(forKey: proPlanIdKey)
+    return (isPro, planId)
+  }
+
+  @available(iOS 15.0, *)
+  private func refreshProEntitlements() async -> (isPro: Bool, planId: String?) {
+    var activePlanId: String?
+    for await result in Transaction.currentEntitlements {
+      guard case .verified(let transaction) = result else { continue }
+      guard transaction.revocationDate == nil else { continue }
+      if let expirationDate = transaction.expirationDate, expirationDate < Date() {
+        continue
+      }
+      if transaction.productID == proFamilyProductId {
+        activePlanId = proFamilyProductId
+        break
+      }
+      if transaction.productID == proPersonalProductId {
+        activePlanId = proPersonalProductId
+      }
+    }
+
+    let isPro = activePlanId != nil
+    UserDefaults.standard.set(isPro, forKey: isProEntitledKey)
+    if let activePlanId = activePlanId {
+      UserDefaults.standard.set(activePlanId, forKey: proPlanIdKey)
+    } else {
+      UserDefaults.standard.removeObject(forKey: proPlanIdKey)
+    }
+    return (isPro, activePlanId)
+  }
+
+  @available(iOS 15.0, *)
+  private func refreshAndNotifyProStatus() async {
+    let snapshot = await refreshProEntitlements()
+    await MainActor.run { [weak self] in
+      guard let channel = self?.tipsChannel else { return }
+      var payload: [String: Any] = ["isPro": snapshot.isPro]
+      if let planId = snapshot.planId {
+        payload["planId"] = planId
+      }
+      channel.invokeMethod("onProStatusChanged", arguments: payload)
+    }
+  }
+
+  private func getProStatus(result: @escaping FlutterResult) {
+    guard #available(iOS 15.0, *) else {
+      let cached = cachedProSnapshot()
+      var payload: [String: Any] = ["isPro": cached.isPro]
+      if let planId = cached.planId {
+        payload["planId"] = planId
+      }
+      result(payload)
+      return
+    }
+    Task {
+      let snapshot = await refreshProEntitlements()
+      DispatchQueue.main.async {
+        var payload: [String: Any] = ["isPro": snapshot.isPro]
+        if let planId = snapshot.planId {
+          payload["planId"] = planId
+        }
+        result(payload)
+      }
+    }
+  }
+
+  private func loadProProducts(result: @escaping FlutterResult) {
+    guard #available(iOS 15.0, *) else {
+      result([])
+      return
+    }
+    Task {
+      do {
+        let products = try await Product.products(for: proProductIds)
+        let payload: [[String: String]] = products.map { product in
+          let planType = product.id == self.proFamilyProductId ? "family" : "personal"
+          return [
+            "id": product.id,
+            "displayName": product.displayName,
+            "displayPrice": product.displayPrice,
+            "type": planType,
+          ]
+        }
+        DispatchQueue.main.async {
+          result(payload)
+        }
+      } catch {
+        DispatchQueue.main.async {
+          result([])
+        }
+      }
+    }
+  }
+
+  private func purchasePro(productId: String, result: @escaping FlutterResult) {
+    guard proProductIds.contains(productId) else {
+      result("not_found")
+      return
+    }
+    guard #available(iOS 15.0, *) else {
+      result("unsupported")
+      return
+    }
+    Task {
+      do {
+        let products = try await Product.products(for: [productId])
+        guard let product = products.first else {
+          DispatchQueue.main.async { result("not_found") }
+          return
+        }
+        let purchaseResult = try await product.purchase()
+        switch purchaseResult {
+        case .success(let verification):
+          if case .verified(let transaction) = verification {
+            await transaction.finish()
+            _ = await self.refreshProEntitlements()
+            DispatchQueue.main.async { result("purchased") }
+          } else {
+            DispatchQueue.main.async { result("unverified") }
+          }
+        case .userCancelled:
+          DispatchQueue.main.async { result("cancelled") }
+        case .pending:
+          DispatchQueue.main.async { result("pending") }
+        @unknown default:
+          DispatchQueue.main.async { result("failed") }
+        }
+      } catch {
+        DispatchQueue.main.async { result("failed") }
+      }
+    }
+  }
+
+  private func restorePurchases(result: @escaping FlutterResult) {
+    guard #available(iOS 15.0, *) else {
+      result(["status": "unsupported", "isPro": false])
+      return
+    }
+    Task {
+      do {
+        try await AppStore.sync()
+        let snapshot = await self.refreshProEntitlements()
+        DispatchQueue.main.async {
+          var payload: [String: Any] = [
+            "status": snapshot.isPro ? "restored" : "none",
+            "isPro": snapshot.isPro,
+          ]
+          if let planId = snapshot.planId {
+            payload["planId"] = planId
+          }
+          result(payload)
+        }
+      } catch {
+        DispatchQueue.main.async {
+          let cached = self.cachedProSnapshot()
+          var payload: [String: Any] = [
+            "status": "failed",
+            "isPro": cached.isPro,
+          ]
+          if let planId = cached.planId {
+            payload["planId"] = planId
+          }
+          result(payload)
         }
       }
     }
@@ -279,7 +572,12 @@ import UIKit
         : "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!"
       var items: [Any] = [shareText]
       if customText == nil {
-        items.append(URL(string: "https://github.com/markeugie/beforeclick")!)
+        let fallbackUrl = (customUrl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+          ? customUrl!.trimmingCharacters(in: .whitespacesAndNewlines)
+          : "https://github.com/markeugie/beforeclick"
+        if let url = URL(string: fallbackUrl) {
+          items.append(url)
+        }
       } else if let customUrl = customUrl, let url = URL(string: customUrl) {
         items.append(url)
       }

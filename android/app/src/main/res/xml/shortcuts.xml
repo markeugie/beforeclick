@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="paste_and_sniff"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_paste_short"
+        android:shortcutLongLabel="@string/shortcut_paste_long">
+        <intent
+            android:action="com.app.linksniff.ACTION_PASTE_AND_SNIFF"
+            android:targetPackage="com.app.linksniff"
+            android:targetClass="com.app.linksniff.MainActivity" />
+    </shortcut>
+</shortcuts>

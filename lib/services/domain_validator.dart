@@ -123,12 +123,22 @@ class DomainValidator {
 
   static final _ipv4Regex = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
   static final _httpUrlExtractRegex = RegExp(
-    r'''https?://[^\s<>"{}|\\^`\[\]]+''',
+    r'''https?://[^\s<>"{}|\\^`\[\]\u201C\u201D\u2018\u2019]+''',
     caseSensitive: false,
   );
   static final _bareDomainExtractRegex = RegExp(
-    r'(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s]*)?',
+    r'(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s<>"\u201C\u201D\u2018\u2019]*)?',
   );
+  static final _commonLinkTlds = <String>{
+    'com', 'net', 'org', 'gov', 'edu', 'info', 'biz', 'co', 'io', 'me', 'app',
+    'au', 'uk', 'nz', 'us', 'ca', 'de', 'fr', 'jp', 'sg', 'ph', 'in', 'za',
+    'top', 'xyz', 'click', 'work', 'zip', 'mov', 'link', 'live', 'online',
+    'site', 'shop', 'store', 'club', 'tech', 'page', 'ly', 'gd', 'gl', 'to',
+    'cc', 'tk', 'ml', 'ga', 'cf', 'gq', 'vip', 'icu', 'buzz', 'rest', 'cfd',
+    'sbs', 'cyou', 'pro', 'dev', 'ai', 'tv', 'ws', 'gg', 'is', 'be', 'it',
+    'nl', 'es', 'ru', 'cn', 'br', 'mx', 'id', 'my', 'th', 'vn', 'hk', 'tw',
+    'example',
+  };
 
   /// Extracts the first URL or domain-like link from [rawInput] (e.g. a pasted SMS).
   static String? extractUrl(String rawInput) {
@@ -141,29 +151,65 @@ class DomainValidator {
     }
 
     if (!trimmed.contains(RegExp(r'\s'))) {
-      final parsed = _parseStaticUri(trimmed);
-      if (parsed != null && _hasValidHost(parsed.host)) {
-        return trimmed;
+      final candidate = _stripTrailingPunctuation(trimmed);
+      final parsed = _parseStaticUri(candidate);
+      if (parsed != null &&
+          _hasValidHost(parsed.host) &&
+          !candidate.contains('@')) {
+        return candidate;
       }
       return null;
     }
 
-    final domainMatch = _bareDomainExtractRegex.firstMatch(trimmed);
-    if (domainMatch != null) {
-      final candidate = _stripTrailingPunctuation(domainMatch.group(0)!);
+    String? bestCandidate;
+    var bestScore = -1;
+
+    for (final match in _bareDomainExtractRegex.allMatches(trimmed)) {
+      // Skip email domain parts (e.g. "support@auspost.com.au").
+      if (match.start > 0 && trimmed[match.start - 1] == '@') continue;
+
+      final candidate = _stripTrailingPunctuation(match.group(0)!);
       final parsed = _parseStaticUri(candidate);
-      if (parsed != null && _hasValidHost(parsed.host)) {
-        return candidate;
+      if (parsed == null || !_hasValidHost(parsed.host)) continue;
+
+      final labels = parsed.host.split('.');
+      if (labels.length < 2) continue;
+      final tld = labels.last.toLowerCase();
+
+      // Skip raw sentence merges like "hold.Pay" or "today.Click" unless they have a path.
+      final rawHostPortion = candidate.split('/').first;
+      final rawTld = rawHostPortion.split('.').last;
+      final hasPath = candidate.contains('/');
+      final startsWithWww = rawHostPortion.toLowerCase().startsWith('www.');
+      final tldLooksLikeWord =
+          rawTld.length >= 2 && rawTld[0] == rawTld[0].toUpperCase() && rawTld != rawTld.toUpperCase();
+      if (tldLooksLikeWord && !hasPath && !startsWithWww) continue;
+
+      // Require either a path, www., or a recognizable TLD to avoid "e.g" / "Mr.Smith".
+      final isKnownTld = _commonLinkTlds.contains(tld);
+      if (!hasPath && !startsWithWww && !isKnownTld) continue;
+
+      var score = 0;
+      if (startsWithWww) score += 3;
+      if (hasPath) score += 3;
+      if (isKnownTld) score += 2;
+      if (labels.length >= 3) score += 1;
+      if (rawTld == rawTld.toLowerCase()) score += 1;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestCandidate = candidate;
       }
     }
-    return null;
+
+    return bestCandidate;
   }
 
   static String _stripTrailingPunctuation(String value) {
     var result = value;
     while (result.isNotEmpty) {
       final last = result[result.length - 1];
-      if ('.,;:!?\'"'.contains(last)) {
+      if ('.,;:!?\'"\u201C\u201D\u2018\u2019<>[]{}»'.contains(last)) {
         result = result.substring(0, result.length - 1);
       } else if (last == ')' &&
           '('.allMatches(result).length < ')'.allMatches(result).length) {

@@ -67,7 +67,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>AppGroupId</key>
-	<string>group.app.beforeclick.beforeclick</string>
+	<string>group.app.linksniff.linksniff</string>
 	<key>NSCameraUsageDescription</key>
 	<string>LinkSniff uses the camera to scan QR codes and check links before you open them.</string>
 	<key>CFBundleURLTypes</key>
@@ -82,7 +82,29 @@
     </array>
   </dict>
 </array>
-
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>paste_and_sniff</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Paste &amp; Sniff</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Check link on clipboard</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>doc.on.clipboard</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>scan_qr</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Scan QR Code</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Check a QR link safely</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>qrcode.viewfinder</string>
+		</dict>
+	</array>
 
 </dict>
 </plist>

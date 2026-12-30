@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import UIKit
+import UserNotifications
 
 @available(iOS 16.0, *)
 struct CheckLinkIntent: AppIntent {
@@ -66,6 +67,68 @@ struct OpenLinkInLinkSniffIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
+struct NotifyLinkCheckIntent: AppIntent {
+  static var title: LocalizedStringResource = "Check Link & Notify"
+  static var description = IntentDescription(
+    "Inspects a URL (or your clipboard) for phishing signs and posts a notification banner with the verdict. Great for Messages automations."
+  )
+  static var openAppWhenRun: Bool = false
+
+  @Parameter(
+    title: "Link",
+    description: "The URL to inspect. Leave blank to check the link on your clipboard."
+  )
+  var url: String?
+
+  @MainActor
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    let rawInput = (url?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+      ? url!.trimmingCharacters(in: .whitespacesAndNewlines)
+      : (UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString ?? "")
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+
+    guard let extracted = LinkSniffQuickInspector.extractFirstUrl(from: rawInput) else {
+      return .result(
+        dialog: IntentDialog(
+          "No web link found. Copy a link first or pass a URL to Check Link & Notify."
+        )
+      )
+    }
+
+    let report = LinkSniffQuickInspector.inspect(extracted)
+    let title = switch report.risk {
+    case "High Risk": "Sniffy caught a risky link"
+    case "Caution": "Sniffy says: Use caution"
+    default: "Sniffy says: Looks safe"
+    }
+
+    let center = UNUserNotificationCenter.current()
+    let settings = await center.notificationSettings()
+    var canPost = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+    if settings.authorizationStatus == .notDetermined {
+      canPost = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    if canPost {
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = report.summary
+      content.sound = .default
+      content.userInfo = ["url": extracted]
+
+      let request = UNNotificationRequest(
+        identifier: "linksniff-check-\(UUID().uuidString)",
+        content: content,
+        trigger: nil
+      )
+      try? await center.add(request)
+    }
+
+    return .result(dialog: IntentDialog(stringLiteral: report.summary))
+  }
+}
+
+@available(iOS 16.0, *)
 struct LinkSniffShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
@@ -87,11 +150,20 @@ struct LinkSniffShortcuts: AppShortcutsProvider {
       shortTitle: "Deep Scan Link",
       systemImageName: "magnifyingglass.circle"
     )
+    AppShortcut(
+      intent: NotifyLinkCheckIntent(),
+      phrases: [
+        "Check and notify link with \(.applicationName)",
+        "Send link alert with \(.applicationName)",
+      ],
+      shortTitle: "Check & Notify",
+      systemImageName: "bell.badge.shield.half.filled"
+    )
   }
 }
 
 enum LinkSniffSharedBridge {
-  static let appGroupId = "group.app.beforeclick.beforeclick"
+  static let appGroupId = "group.app.linksniff.linksniff"
   static let shortcutUrlKey = "PendingShortcutUrl"
 
   static func enqueueShortcutUrl(_ url: String) {

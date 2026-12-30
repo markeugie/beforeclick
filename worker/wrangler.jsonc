@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "linksniff-monitor",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-29",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "MONITOR_DB",
+      "database_name": "linksniff-monitor",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 2 * * 1"]
+  },
+  "vars": {
+    "BREACH_PROVIDER": "mock",
+    "HIBP_USER_AGENT": "LinkSniff-Monitor",
+    "REQUIRE_PRO_HEADER": "false"
+  }
+}

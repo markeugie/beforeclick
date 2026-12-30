@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 enum SubscriptionPlan {
-  annual,
-  lifetime,
+  personal,
+  family,
 }
 
 class OnboardingFlowPage extends StatefulWidget {
@@ -12,14 +13,37 @@ class OnboardingFlowPage extends StatefulWidget {
     super.key,
     required this.onContinueFree,
     required this.onStartTrial,
-    required this.onOpenShareSheetGuide,
-    required this.onPasteOwnLink,
+    required this.onOpenShareSheetToPin,
+    this.onSkippedPin,
+    this.demoScanTrigger,
+    this.onShareSheetCompleted,
+    this.demoScanningCardBuilder,
+    this.demoResultCardBuilder,
+    this.onRestorePurchases,
+    this.familyPriceLabel,
+    this.personalPriceLabel,
+    this.showBreachAlerts = false,
+    this.isPurchasing = false,
+    this.isRestoring = false,
   });
+
+  static const demoScamCheckUrl = 'https://linksniff.app/demo-scam-check';
+  static const sniffyHeroAsset = 'assets/onboarding/sniffy_hero.png';
 
   final VoidCallback onContinueFree;
   final void Function(SubscriptionPlan plan) onStartTrial;
-  final Future<void> Function() onOpenShareSheetGuide;
-  final VoidCallback onPasteOwnLink;
+  final Future<bool> Function(String demoUrl) onOpenShareSheetToPin;
+  final VoidCallback? onSkippedPin;
+  final ValueListenable<int>? demoScanTrigger;
+  final VoidCallback? onShareSheetCompleted;
+  final WidgetBuilder? demoScanningCardBuilder;
+  final WidgetBuilder? demoResultCardBuilder;
+  final VoidCallback? onRestorePurchases;
+  final String? familyPriceLabel;
+  final String? personalPriceLabel;
+  final bool showBreachAlerts;
+  final bool isPurchasing;
+  final bool isRestoring;
 
   @override
   State<OnboardingFlowPage> createState() => _OnboardingFlowPageState();
@@ -29,19 +53,48 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
   final _pageController = PageController();
   int _currentPage = 0;
 
-  bool _isScanning = false;
-  bool _hasScanned = false;
-  int _selectedDemoIndex = 0;
-  SubscriptionPlan _selectedPlan = SubscriptionPlan.lifetime;
-  Timer? _scanTimer;
+  bool _isScanningInstantDemo = false;
+  bool _hasScannedInstantDemo = false;
+  int _lastSeenTrigger = 0;
+  SubscriptionPlan _selectedPlan = SubscriptionPlan.family;
+  Timer? _instantScanTimer;
 
-  static const _totalPages = 4;
+  static const _totalPages = 3;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastSeenTrigger = widget.demoScanTrigger?.value ?? 0;
+    widget.demoScanTrigger?.addListener(_onExternalDemoTrigger);
+  }
+
+  @override
+  void didUpdateWidget(covariant OnboardingFlowPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.demoScanTrigger != widget.demoScanTrigger) {
+      oldWidget.demoScanTrigger?.removeListener(_onExternalDemoTrigger);
+      _lastSeenTrigger = widget.demoScanTrigger?.value ?? 0;
+      widget.demoScanTrigger?.addListener(_onExternalDemoTrigger);
+    }
+  }
 
   @override
   void dispose() {
-    _scanTimer?.cancel();
+    widget.demoScanTrigger?.removeListener(_onExternalDemoTrigger);
+    _instantScanTimer?.cancel();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _onExternalDemoTrigger() {
+    final trigger = widget.demoScanTrigger?.value ?? 0;
+    if (trigger == _lastSeenTrigger || !mounted) return;
+    _lastSeenTrigger = trigger;
+    widget.onShareSheetCompleted?.call();
+    if (_currentPage != 1) {
+      _goToPage(1);
+    }
+    _runInstantDemoScan();
   }
 
   void _goToPage(int page) {
@@ -56,27 +109,18 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
     );
   }
 
-  void _handleSelectDemo(int index) {
-    if (_isScanning || _selectedDemoIndex == index) return;
-    _scanTimer?.cancel();
+  void _runInstantDemoScan() {
+    if (_isScanningInstantDemo) return;
+    _instantScanTimer?.cancel();
     setState(() {
-      _selectedDemoIndex = index;
-      _hasScanned = false;
+      _isScanningInstantDemo = true;
+      _hasScannedInstantDemo = false;
     });
-  }
-
-  void _handleRunDemo() {
-    if (_isScanning) return;
-    _scanTimer?.cancel();
-    setState(() {
-      _isScanning = true;
-      _hasScanned = false;
-    });
-    _scanTimer = Timer(const Duration(milliseconds: 450), () {
+    _instantScanTimer = Timer(const Duration(milliseconds: 550), () {
       if (!mounted) return;
       setState(() {
-        _isScanning = false;
-        _hasScanned = true;
+        _isScanningInstantDemo = false;
+        _hasScannedInstantDemo = true;
       });
     });
   }
@@ -132,28 +176,27 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
-                  _IntroValueStep(
+                  _MeetSniffyStep(
                     palette: palette,
                     onNext: () => _goToPage(1),
                   ),
-                  _PrivacyComparisonStep(
+                  _InstantDemoStep(
                     palette: palette,
+                    isScanningDemo: _isScanningInstantDemo,
+                    hasScannedDemo: _hasScannedInstantDemo,
+                    demoScanningCardBuilder: widget.demoScanningCardBuilder,
+                    demoResultCardBuilder: widget.demoResultCardBuilder,
+                    onRunDemo: _runInstantDemoScan,
                     onContinue: () => _goToPage(2),
-                  ),
-                  _InstantTryDemoStep(
-                    palette: palette,
-                    selectedDemoIndex: _selectedDemoIndex,
-                    isScanning: _isScanning,
-                    hasScanned: _hasScanned,
-                    onSelectDemo: _handleSelectDemo,
-                    onRunDemo: _handleRunDemo,
-                    onPasteOwnLink: widget.onPasteOwnLink,
-                    onOpenShareSheetGuide: widget.onOpenShareSheetGuide,
-                    onContinue: () => _goToPage(3),
                   ),
                   _PaywallStep(
                     palette: palette,
                     selectedPlan: _selectedPlan,
+                    familyPriceLabel: widget.familyPriceLabel,
+                    personalPriceLabel: widget.personalPriceLabel,
+                    showBreachAlerts: widget.showBreachAlerts,
+                    isPurchasing: widget.isPurchasing,
+                    isRestoring: widget.isRestoring,
                     onSelectPlan: (plan) {
                       setState(() {
                         _selectedPlan = plan;
@@ -161,6 +204,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                     },
                     onStartTrial: () => widget.onStartTrial(_selectedPlan),
                     onContinueFree: widget.onContinueFree,
+                    onRestorePurchases: widget.onRestorePurchases,
                   ),
                 ],
               ),
@@ -177,19 +221,31 @@ class PaywallScreen extends StatefulWidget {
     super.key,
     required this.onContinueFree,
     required this.onStartTrial,
+    this.onRestorePurchases,
     this.limitNotice,
+    this.familyPriceLabel,
+    this.personalPriceLabel,
+    this.showBreachAlerts = false,
+    this.isPurchasing = false,
+    this.isRestoring = false,
   });
 
   final VoidCallback onContinueFree;
   final void Function(SubscriptionPlan plan) onStartTrial;
+  final VoidCallback? onRestorePurchases;
   final String? limitNotice;
+  final String? familyPriceLabel;
+  final String? personalPriceLabel;
+  final bool showBreachAlerts;
+  final bool isPurchasing;
+  final bool isRestoring;
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
 }
 
 class _PaywallScreenState extends State<PaywallScreen> {
-  SubscriptionPlan _selectedPlan = SubscriptionPlan.lifetime;
+  SubscriptionPlan _selectedPlan = SubscriptionPlan.family;
 
   @override
   Widget build(BuildContext context) {
@@ -219,6 +275,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 palette: palette,
                 limitNotice: widget.limitNotice,
                 selectedPlan: _selectedPlan,
+                familyPriceLabel: widget.familyPriceLabel,
+                personalPriceLabel: widget.personalPriceLabel,
+                showBreachAlerts: widget.showBreachAlerts,
+                isPurchasing: widget.isPurchasing,
+                isRestoring: widget.isRestoring,
                 onSelectPlan: (plan) {
                   setState(() {
                     _selectedPlan = plan;
@@ -226,6 +287,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 },
                 onStartTrial: () => widget.onStartTrial(_selectedPlan),
                 onContinueFree: widget.onContinueFree,
+                onRestorePurchases: widget.onRestorePurchases,
               ),
             ),
           ],
@@ -291,8 +353,8 @@ class _OnboardingPalette {
   }
 }
 
-class _IntroValueStep extends StatelessWidget {
-  const _IntroValueStep({
+class _MeetSniffyStep extends StatelessWidget {
+  const _MeetSniffyStep({
     required this.palette,
     required this.onNext,
   });
@@ -305,48 +367,71 @@ class _IntroValueStep extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: ListView(
               children: [
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 34,
-                  ),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: palette.surfaceContainer,
+                    color: palette.tipBg,
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(color: colorScheme.outlineVariant),
                   ),
                   child: Column(
                     children: [
-                      Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          color: palette.cardSurface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: colorScheme.outlineVariant),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: SizedBox(
+                              width: 148,
+                              height: 148,
+                              child: Image.asset(
+                                OnboardingFlowPage.sniffyHeroAsset,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Image.asset(
+                                  'assets/icon/linksniff_icon.png',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.asset(
-                          'assets/icon/linksniff_icon.png',
-                          fit: BoxFit.cover,
-                        ),
+                          ),
+                          Positioned(
+                            right: -8,
+                            bottom: -8,
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: palette.cardSurface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colorScheme.primary.withValues(alpha: 0.25),
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                Icons.saved_search_rounded,
+                                size: 28,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -354,44 +439,46 @@ class _IntroValueStep extends StatelessWidget {
                         children: [
                           _FeaturePill(
                             palette: palette,
-                            icon: Icons.link_rounded,
-                            label: 'Links',
+                            icon: Icons.medical_services_outlined,
+                            label: 'Digital First-Aid Kit',
                           ),
                           _FeaturePill(
                             palette: palette,
                             icon: Icons.qr_code_scanner_rounded,
-                            label: 'QR codes',
+                            label: 'Links & QR',
                           ),
                           _FeaturePill(
                             palette: palette,
-                            icon: Icons.ios_share_rounded,
-                            label: 'Share Sheet',
+                            icon: Icons.security_rounded,
+                            label: 'Breach & Safety Tools',
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 18),
                 Text(
-                  'Catch scam links before you tap.',
+                  'Meet Sniffy, your scam sniffer.',
                   style: TextStyle(
-                    fontSize: 30,
+                    fontSize: 27,
                     fontWeight: FontWeight.w700,
                     height: 1.18,
                     letterSpacing: -0.5,
                     color: colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
-                  'Check any suspicious link or QR code before you open it.',
+                  'With AusPost, Linkt, and bank scams flooding Australia, one wrong tap is all it takes. Ask Sniffy to sniff out any suspicious link or QR code before you open it.',
                   style: TextStyle(
-                    fontSize: 17,
-                    height: 1.5,
+                    fontSize: 15.5,
+                    height: 1.45,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
+                const SizedBox(height: 14),
+                _PrivacyTrustStrip(palette: palette),
               ],
             ),
           ),
@@ -403,7 +490,7 @@ class _IntroValueStep extends StatelessWidget {
             ),
             onPressed: onNext,
             child: const Text(
-              'Next',
+              'Try a Demo Scam Scan',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
@@ -431,7 +518,7 @@ class _FeaturePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: palette.cardSurface,
         borderRadius: BorderRadius.circular(999),
@@ -442,220 +529,15 @@ class _FeaturePill extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: colorScheme.primary),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrivacyComparisonStep extends StatelessWidget {
-  const _PrivacyComparisonStep({
-    required this.palette,
-    required this.onContinue,
-  });
-
-  final _OnboardingPalette palette;
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    const comparisons = [
-      (label: 'No VPN', othersLabel: 'Always-on VPN'),
-      (label: 'No SMS snooping', othersLabel: 'Reads your texts'),
-      (label: 'No account required', othersLabel: 'Sign-up & login'),
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ListView(
-              children: [
-                Text(
-                  'Protection without the bloat.',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                    letterSpacing: -0.4,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Other security apps route all your traffic through a VPN or read your text messages. LinkSniff stays completely out of your way—it only inspects the exact link you choose to share.',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    height: 1.5,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: palette.surfaceContainer,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Big Suites',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              for (var i = 0; i < comparisons.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 12),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      Icons.cancel_rounded,
-                                      size: 19,
-                                      color: palette.highFg,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        comparisons[i].othersLabel,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          height: 1.3,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: palette.safeBg,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: palette.safeFg.withValues(alpha: 0.45),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'LinkSniff',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.safeFg,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              for (var i = 0; i < comparisons.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 12),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 19,
-                                      color: palette.safeFg,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        comparisons[i].label,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          height: 1.3,
-                                          color: colorScheme.onSurface,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: palette.tipBg,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.verified_user_outlined,
-                        size: 20,
-                        color: palette.tipAccent,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Offline checks stay 100% on your phone. Deep online scans only check the single link you tap.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.38,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: onContinue,
-            child: const Text(
-              'See How It Works',
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
               ),
             ),
           ),
@@ -665,77 +547,70 @@ class _PrivacyComparisonStep extends StatelessWidget {
   }
 }
 
-typedef _ScamDemo = ({
-  String chipLabel,
-  String displayUrl,
-  String sourceHint,
-  String plainEnglishVerdict,
-  List<String> reasons,
-  String brandCheck,
-  String domainAge,
-});
-
-const _scamDemos = <_ScamDemo>[
-  (
-    chipLabel: 'AusPost SMS',
-    displayUrl: 'auspost-parcel-redelivery[.]com',
-    sourceHint: 'Simulated parcel redelivery scam link',
-    plainEnglishVerdict:
-        'This looks like a fake Australia Post page trying to steal your card details. Do not tap or enter your info.',
-    reasons: [
-      'Flagged by Google Web Risk for social engineering',
-      'Impersonates Australia Post on an unofficial domain',
-      'Registered just 2 days ago — typical of hit-and-run scams',
-    ],
-    brandCheck: 'Impersonates Australia Post',
-    domainAge: 'Registered 2 days ago',
-  ),
-  (
-    chipLabel: 'Toll Notice',
-    displayUrl: 'linkt-unpaid-toll-pay[.]top',
-    sourceHint: 'Simulated unpaid road toll scam link',
-    plainEnglishVerdict:
-        'This pretends to be an unpaid toll alert, using a cheap throwaway domain to rush you into paying.',
-    reasons: [
-      'Uses a frequently abused top-level domain (.top)',
-      'Mimics a road toll brand on an unofficial website',
-      'Security certificate is suspicious or newly issued',
-    ],
-    brandCheck: 'Fake toll notice pattern',
-    domainAge: 'Registered 1 day ago',
-  ),
-];
-
-class _InstantTryDemoStep extends StatelessWidget {
-  const _InstantTryDemoStep({
+class _PrivacyTrustStrip extends StatelessWidget {
+  const _PrivacyTrustStrip({
     required this.palette,
-    required this.selectedDemoIndex,
-    required this.isScanning,
-    required this.hasScanned,
-    required this.onSelectDemo,
+  });
+
+  final _OnboardingPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: palette.safeBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.safeFg.withValues(alpha: 0.32)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.verified_user_rounded, size: 20, color: palette.safeFg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'No VPN · No SMS reading · No account required',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InstantDemoStep extends StatelessWidget {
+  const _InstantDemoStep({
+    required this.palette,
+    required this.isScanningDemo,
+    required this.hasScannedDemo,
+    this.demoScanningCardBuilder,
+    this.demoResultCardBuilder,
     required this.onRunDemo,
-    required this.onPasteOwnLink,
-    required this.onOpenShareSheetGuide,
     required this.onContinue,
   });
 
   final _OnboardingPalette palette;
-  final int selectedDemoIndex;
-  final bool isScanning;
-  final bool hasScanned;
-  final void Function(int index) onSelectDemo;
+  final bool isScanningDemo;
+  final bool hasScannedDemo;
+  final WidgetBuilder? demoScanningCardBuilder;
+  final WidgetBuilder? demoResultCardBuilder;
   final VoidCallback onRunDemo;
-  final VoidCallback onPasteOwnLink;
-  final Future<void> Function() onOpenShareSheetGuide;
   final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final demo = _scamDemos[selectedDemoIndex];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -743,9 +618,9 @@ class _InstantTryDemoStep extends StatelessWidget {
             child: ListView(
               children: [
                 Text(
-                  'Try it right now in 2 seconds.',
+                  'See Sniffy catch a scam in 1 tap.',
                   style: TextStyle(
-                    fontSize: 28,
+                    fontSize: 27,
                     fontWeight: FontWeight.w700,
                     height: 1.2,
                     letterSpacing: -0.4,
@@ -754,129 +629,60 @@ class _InstantTryDemoStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Share from WhatsApp, Messages, or Gmail—or scan a QR code at a parking meter or café.',
+                  'Unlike big security apps, Sniffy never slows down your phone with a VPN or reads your private texts. Tap below to test a safe pretend AusPost scam text.',
                   style: TextStyle(
-                    fontSize: 16.5,
-                    height: 1.45,
+                    fontSize: 16,
+                    height: 1.46,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var i = 0; i < _scamDemos.length; i++)
-                      ChoiceChip(
-                        label: Text(_scamDemos[i].chipLabel),
-                        selected: i == selectedDemoIndex,
-                        onSelected: isScanning ? null : (_) => onSelectDemo(i),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: palette.surfaceContainer,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: colorScheme.outlineVariant),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        demo.sourceHint,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.cardSurface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: colorScheme.outlineVariant),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.link_rounded,
-                              size: 20,
-                              color: hasScanned
-                                  ? palette.highFg
-                                  : colorScheme.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                demo.displayUrl,
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
+                      Row(
                         children: [
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 4,
-                              ),
-                              minimumSize: const Size(0, 36),
-                            ),
-                            onPressed: isScanning ? null : onPasteOwnLink,
-                            icon: const Icon(
-                              Icons.content_paste_rounded,
-                              size: 16,
-                            ),
-                            label: const Text(
-                              'Paste my own link',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                          Icon(
+                            Icons.sms_outlined,
+                            size: 18,
+                            color: colorScheme.primary,
                           ),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 4,
-                              ),
-                              minimumSize: const Size(0, 36),
-                            ),
-                            onPressed:
-                                isScanning ? null : onOpenShareSheetGuide,
-                            icon: const Icon(
-                              Icons.ios_share_rounded,
-                              size: 16,
-                            ),
-                            label: const Text(
-                              'Pin to Share Sheet',
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pretend scam text (safe demo)',
                               style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.primary,
                               ),
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: palette.cardSurface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: colorScheme.outlineVariant),
+                        ),
+                        child: Text(
+                          '“AusPost: Your parcel is on hold. Pay \$2.99 redelivery fee at auspost-parcel-redelivery.example”',
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 1.4,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -886,62 +692,43 @@ class _InstantTryDemoStep extends StatelessWidget {
                   duration: const Duration(milliseconds: 260),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeIn,
-                  child: isScanning
-                      ? _ScanningSampleIndicator(
-                          key: const ValueKey('sample_scanning'),
-                          palette: palette,
+                  child: isScanningDemo
+                      ? KeyedSubtree(
+                          key: const ValueKey('instant_demo_scanning'),
+                          child: demoScanningCardBuilder?.call(context) ??
+                              _ScanningSampleIndicator(palette: palette),
                         )
-                      : hasScanned
-                          ? _SampleVerdictCard(
-                              key: ValueKey('sample_verdict_$selectedDemoIndex'),
-                              palette: palette,
-                              demo: demo,
+                      : hasScannedDemo
+                          ? KeyedSubtree(
+                              key: const ValueKey('instant_demo_verdict'),
+                              child: demoResultCardBuilder?.call(context) ??
+                                  _SniffyDemoVerdictCard(palette: palette),
                             )
                           : const SizedBox.shrink(
-                              key: ValueKey('sample_idle'),
+                              key: ValueKey('instant_demo_idle'),
                             ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          if (!hasScanned) ...[
+          if (!hasScannedDemo)
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
                 shape: const StadiumBorder(),
               ),
-              onPressed: isScanning ? null : onRunDemo,
-              icon: Icon(
-                isScanning
-                    ? Icons.hourglass_top_rounded
-                    : Icons.shield_outlined,
-                size: 20,
-              ),
+              onPressed: isScanningDemo ? null : onRunDemo,
+              icon: const Icon(Icons.pets_rounded, size: 20),
               label: Text(
-                isScanning ? 'Scanning link…' : 'Test a Real Scam Pattern',
+                isScanningDemo ? 'Sniffing link…' : 'Sniff This Fake Text',
                 style: const TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 17,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.onSurfaceVariant,
-                minimumSize: const Size.fromHeight(40),
-              ),
-              onPressed: isScanning ? null : onContinue,
-              child: const Text(
-                'Skip demo',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ] else
+            )
+          else
             FilledButton(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
@@ -949,7 +736,7 @@ class _InstantTryDemoStep extends StatelessWidget {
               ),
               onPressed: onContinue,
               child: const Text(
-                'Continue',
+                'Put Sniffy on Duty',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
@@ -977,7 +764,7 @@ class _ScanningSampleIndicator extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
@@ -996,9 +783,9 @@ class _ScanningSampleIndicator extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Scanning link…',
+                  'Sniffy is checking this link...',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: colorScheme.onSurface,
                   ),
@@ -1011,74 +798,64 @@ class _ScanningSampleIndicator extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: const LinearProgressIndicator(minHeight: 4),
           ),
-          const SizedBox(height: 12),
-          Text(
-            'Following redirects, checking HTTPS certificate, and querying Web Risk, URLhaus & domain age…',
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.4,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _SampleVerdictCard extends StatelessWidget {
-  const _SampleVerdictCard({
+class _SniffyDemoVerdictCard extends StatelessWidget {
+  const _SniffyDemoVerdictCard({
     super.key,
     required this.palette,
-    required this.demo,
   });
 
   final _OnboardingPalette palette;
-  final _ScamDemo demo;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.highFg.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: palette.highBg,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
               children: [
-                _TrafficLightBadge(palette: palette),
-                const SizedBox(width: 14),
+                Icon(
+                  Icons.gpp_bad_rounded,
+                  color: palette.highFg,
+                  size: 28,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'HIGH RISK — RED LIGHT',
+                        'Sniffy caught a scam!',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.3,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                           color: palette.highFg,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
-                        'Do not open this link.',
+                        'Simulated AusPost demo link',
                         style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                           color: palette.highFg,
                         ),
                       ),
@@ -1088,192 +865,17 @@ class _SampleVerdictCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palette.tipBg,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'In plain English',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: palette.tipAccent,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  demo.plainEnglishVerdict,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.4,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palette.surfaceContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _SampleCheckRow(
-                  icon: Icons.warning_amber_rounded,
-                  iconColor: palette.highFg,
-                  text: 'Brand & lookalikes: ${demo.brandCheck}',
-                ),
-                const SizedBox(height: 6),
-                _SampleCheckRow(
-                  icon: Icons.new_releases_rounded,
-                  iconColor: palette.highFg,
-                  text: 'Domain age: ${demo.domainAge}',
-                ),
-                const SizedBox(height: 6),
-                _SampleCheckRow(
-                  icon: Icons.gpp_bad_rounded,
-                  iconColor: palette.highFg,
-                  text: 'Google Web Risk: Flagged pattern (simulated)',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
-            'What we noticed',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final reason in demo.reasons)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '•  ',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      reason,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        height: 1.38,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TrafficLightBadge extends StatelessWidget {
-  const _TrafficLightBadge({required this.palette});
-
-  final _OnboardingPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final dim = Colors.black.withValues(alpha: 0.16);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-      decoration: BoxDecoration(
-        color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.highFg.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _LightDot(color: palette.highFg, glow: true),
-          const SizedBox(height: 4),
-          _LightDot(color: dim, glow: false),
-          const SizedBox(height: 4),
-          _LightDot(color: dim, glow: false),
-        ],
-      ),
-    );
-  }
-}
-
-class _LightDot extends StatelessWidget {
-  const _LightDot({required this.color, required this.glow});
-
-  final Color color;
-  final bool glow;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        boxShadow: glow
-            ? [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.45),
-                  blurRadius: 6,
-                ),
-              ]
-            : null,
-      ),
-    );
-  }
-}
-
-class _SampleCheckRow extends StatelessWidget {
-  const _SampleCheckRow({
-    required this.icon,
-    required this.iconColor,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: iconColor),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
+            'This sample link mimics an Australia Post parcel redelivery scam registered 2 days ago. When a real text arrives, Sniffy flags it just like this before you tap.',
             style: TextStyle(
               fontSize: 14,
+              height: 1.4,
               color: colorScheme.onSurface,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1286,6 +888,12 @@ class _PaywallStep extends StatelessWidget {
     required this.onSelectPlan,
     required this.onStartTrial,
     required this.onContinueFree,
+    this.onRestorePurchases,
+    this.familyPriceLabel,
+    this.personalPriceLabel,
+    this.showBreachAlerts = false,
+    this.isPurchasing = false,
+    this.isRestoring = false,
   });
 
   final _OnboardingPalette palette;
@@ -1294,10 +902,19 @@ class _PaywallStep extends StatelessWidget {
   final void Function(SubscriptionPlan plan) onSelectPlan;
   final VoidCallback onStartTrial;
   final VoidCallback onContinueFree;
+  final VoidCallback? onRestorePurchases;
+  final String? familyPriceLabel;
+  final String? personalPriceLabel;
+  final bool showBreachAlerts;
+  final bool isPurchasing;
+  final bool isRestoring;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final familyPrice = familyPriceLabel ?? '\$34.99/yr AUD';
+    final personalPrice = personalPriceLabel ?? '\$19.99/yr AUD';
+    final isBusy = isPurchasing || isRestoring;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
@@ -1361,7 +978,7 @@ class _PaywallStep extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Digital Emergency Kit',
+                          'Digital First-Aid Kit',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -1374,7 +991,7 @@ class _PaywallStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Keep LinkSniff ready for when you need it.',
+                  'Keep Sniffy ready for when you need him.',
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
@@ -1385,31 +1002,96 @@ class _PaywallStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  "You don't buy an emergency kit expecting an emergency—you keep it on hand so you're prepared. You get 5 free deep online scans every month and unlimited offline checks forever.",
+                  "You don’t buy a first-aid kit expecting an emergency—you keep it ready so one bad moment doesn't cost you. Get 5 free deep online sniffs every month and unlimited offline checks forever.",
                   style: TextStyle(
-                    fontSize: 15.5,
-                    height: 1.44,
+                    fontSize: 15,
+                    height: 1.42,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
+                _PrivacyTrustStrip(palette: palette),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceContainer,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Both Pro plans include:',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final item in [
+                        'Unlimited deep scam scans & redirect checks',
+                        'Instant SMS, email & QR link checks',
+                        if (showBreachAlerts)
+                          'Weekly Breach Alerts (email push notifications)',
+                        'Australian scam & first-aid guides',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 17,
+                                color: palette.safeFg,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  item,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 _PlanCard(
                   palette: palette,
-                  title: 'Lifetime Unlock (Emergency Kit Pass)',
-                  price: '\$19.99 AUD one-time',
-                  subtitle: 'Pay once, protect your phone forever',
+                  title: 'Sniffy Family',
+                  price: familyPrice,
+                  subtitle: showBreachAlerts
+                      ? 'Up to 5 family members · 5 emails monitored'
+                      : 'Up to 5 family members · Unlimited deep scans',
                   badge: 'BEST VALUE',
-                  selected: selectedPlan == SubscriptionPlan.lifetime,
-                  onTap: () => onSelectPlan(SubscriptionPlan.lifetime),
+                  selected: selectedPlan == SubscriptionPlan.family,
+                  onTap: isBusy
+                      ? () {}
+                      : () => onSelectPlan(SubscriptionPlan.family),
                 ),
                 const SizedBox(height: 12),
                 _PlanCard(
                   palette: palette,
-                  title: 'Pro (Annual)',
-                  price: '\$9.99/yr AUD',
-                  subtitle: 'Unlimited online scans + priority checks',
-                  selected: selectedPlan == SubscriptionPlan.annual,
-                  onTap: () => onSelectPlan(SubscriptionPlan.annual),
+                  title: 'Sniffy Personal',
+                  price: personalPrice,
+                  subtitle: showBreachAlerts
+                      ? 'For 1 person · 1 email monitored'
+                      : 'For 1 person · Unlimited deep scans',
+                  selected: selectedPlan == SubscriptionPlan.personal,
+                  onTap: isBusy
+                      ? () {}
+                      : () => onSelectPlan(SubscriptionPlan.personal),
                 ),
               ],
             ),
@@ -1420,21 +1102,30 @@ class _PaywallStep extends StatelessWidget {
               minimumSize: const Size.fromHeight(54),
               shape: const StadiumBorder(),
             ),
-            onPressed: onStartTrial,
-            child: Text(
-              selectedPlan == SubscriptionPlan.lifetime
-                  ? 'Unlock Lifetime — \$19.99 AUD'
-                  : 'Get Pro — \$9.99/yr AUD',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            onPressed: isBusy ? null : onStartTrial,
+            child: isPurchasing
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: colorScheme.onPrimary,
+                    ),
+                  )
+                : Text(
+                    selectedPlan == SubscriptionPlan.family
+                        ? 'Get Sniffy Family — $familyPrice'
+                        : 'Get Sniffy Personal — $personalPrice',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
           ),
           const SizedBox(height: 6),
           Text(
-            selectedPlan == SubscriptionPlan.lifetime
-                ? 'One-time payment. No subscription or renewal.'
+            selectedPlan == SubscriptionPlan.family
+                ? 'Billed yearly. Share with up to 5 family members. Cancel anytime.'
                 : 'Billed yearly. Cancel anytime in Settings.',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -1448,15 +1139,31 @@ class _PaywallStep extends StatelessWidget {
               foregroundColor: colorScheme.onSurfaceVariant,
               minimumSize: const Size.fromHeight(44),
             ),
-            onPressed: onContinueFree,
+            onPressed: isBusy ? null : onContinueFree,
             child: const Text(
-              'Continue with Free Plan (5 scans/mo)',
+              'Continue with Free Plan (5 sniffs/mo)',
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
+          if (onRestorePurchases != null)
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.onSurfaceVariant,
+                minimumSize: const Size.fromHeight(36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: isBusy ? null : onRestorePurchases,
+              child: Text(
+                isRestoring ? 'Restoring Purchases…' : 'Restore Purchases',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
         ],
       ),
     );

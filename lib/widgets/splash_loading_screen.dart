@@ -1,19 +1,22 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class SplashGate extends StatefulWidget {
   const SplashGate({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 7500),
-    this.messageInterval = const Duration(milliseconds: 1875),
+    this.duration = const Duration(milliseconds: 1100),
+    this.messageInterval = const Duration(milliseconds: 550),
+    this.skipTrigger,
   });
 
   final Widget child;
   final Duration duration;
   final Duration messageInterval;
+  final ValueListenable<bool>? skipTrigger;
 
   @override
   State<SplashGate> createState() => _SplashGateState();
@@ -21,7 +24,7 @@ class SplashGate extends StatefulWidget {
 
 class _SplashGateState extends State<SplashGate> {
   static const _messages = [
-    'Waking up the watchdog…',
+    'Waking up Sniffy…',
     'Training the nose for phishy links…',
     'Warming up the sniff test…',
     'Putting scammers on a short leash…',
@@ -42,6 +45,11 @@ class _SplashGateState extends State<SplashGate> {
   void initState() {
     super.initState();
     _shuffledMessages = List<String>.from(_messages)..shuffle(Random());
+    if (widget.skipTrigger?.value == true) {
+      _showChild = true;
+      return;
+    }
+    widget.skipTrigger?.addListener(_onSkipTriggered);
     _messageTimer = Timer.periodic(widget.messageInterval, (_) {
       if (!mounted || _showChild || _isReady) return;
       setState(() {
@@ -53,8 +61,27 @@ class _SplashGateState extends State<SplashGate> {
       _messageTimer?.cancel();
       setState(() {
         _isReady = true;
+        _showChild = true;
       });
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant SplashGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.skipTrigger != widget.skipTrigger) {
+      oldWidget.skipTrigger?.removeListener(_onSkipTriggered);
+      widget.skipTrigger?.addListener(_onSkipTriggered);
+      if (widget.skipTrigger?.value == true) {
+        _handleStart();
+      }
+    }
+  }
+
+  void _onSkipTriggered() {
+    if (widget.skipTrigger?.value == true) {
+      _handleStart();
+    }
   }
 
   void _handleStart() {
@@ -68,6 +95,7 @@ class _SplashGateState extends State<SplashGate> {
 
   @override
   void dispose() {
+    widget.skipTrigger?.removeListener(_onSkipTriggered);
     _messageTimer?.cancel();
     _readyTimer?.cancel();
     super.dispose();
@@ -137,7 +165,10 @@ class _SplashLoadingScreenState extends State<SplashLoadingScreen>
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      body: SafeArea(
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onStart,
+        child: SafeArea(
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -203,7 +234,7 @@ class _SplashLoadingScreenState extends State<SplashLoadingScreen>
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Text(
-                              'Watchdog is ready.',
+                              'Sniffy is ready.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 15,
@@ -282,6 +313,7 @@ class _SplashLoadingScreenState extends State<SplashLoadingScreen>
             ),
           ],
         ),
+      ),
       ),
     );
   }

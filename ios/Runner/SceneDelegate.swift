@@ -11,6 +11,9 @@ class SceneDelegate: FlutterSceneDelegate {
     for context in connectionOptions.urlContexts {
       forwardToAppDelegate(context.url)
     }
+    if let shortcutItem = connectionOptions.shortcutItem {
+      forwardQuickAction(shortcutItem.type)
+    }
   }
 
   override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
@@ -20,9 +23,24 @@ class SceneDelegate: FlutterSceneDelegate {
     }
   }
 
+  override func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    forwardQuickAction(shortcutItem.type)
+    completionHandler(true)
+  }
+
   private func forwardToAppDelegate(_ url: URL) {
     if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
       appDelegate.handleIncomingShareURL(url)
+    }
+  }
+
+  private func forwardQuickAction(_ actionType: String) {
+    if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
+      appDelegate.enqueueQuickAction(actionType)
     }
   }
 }

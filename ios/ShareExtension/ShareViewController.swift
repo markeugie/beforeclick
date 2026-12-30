@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 class ShareViewController: UIViewController {
     // Must match the App Group checked on both Runner and ShareExtension in Xcode
-    private let appGroupId = "group.app.beforeclick.beforeclick"
+    private let appGroupId = "group.app.linksniff.linksniff"
     private let sharedKey = "SharedKey"
     private var didHandleShare = false
 
@@ -23,7 +23,7 @@ class ShareViewController: UIViewController {
         guard let item = extensionContext?.inputItems.first as? NSExtensionItem,
               let attachments = item.attachments,
               !attachments.isEmpty else {
-            NSLog("[BeforeClickShare] No attachments in extensionContext")
+            NSLog("[LinkSniffShare] No attachments in extensionContext")
             finishExtension()
             return
         }
@@ -33,7 +33,7 @@ class ShareViewController: UIViewController {
 
     private func loadNextAttachment(from attachments: [NSItemProvider], index: Int) {
         guard index < attachments.count else {
-            NSLog("[BeforeClickShare] No usable URL or text found in attachments")
+            NSLog("[LinkSniffShare] No usable URL or text found in attachments")
             finishExtension()
             return
         }
@@ -58,7 +58,7 @@ class ShareViewController: UIViewController {
                     return
                 }
                 if let error = error {
-                    NSLog("[BeforeClickShare] UTType.url loadItem error: %@", error.localizedDescription)
+                    NSLog("[LinkSniffShare] UTType.url loadItem error: %@", error.localizedDescription)
                 }
                 self.loadNextAttachment(from: attachments, index: index + 1)
             }
@@ -83,7 +83,7 @@ class ShareViewController: UIViewController {
     private func loadPlainText(from provider: NSItemProvider, completion: @escaping (String?) -> Void) {
         provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [weak self] data, error in
             if let error = error {
-                NSLog("[BeforeClickShare] UTType.plainText loadItem error: %@", error.localizedDescription)
+                NSLog("[LinkSniffShare] UTType.plainText loadItem error: %@", error.localizedDescription)
             }
             completion(self?.extractString(from: data))
         }
@@ -130,13 +130,13 @@ class ShareViewController: UIViewController {
             let bundleId = Bundle.main.bundleIdentifier ?? ""
             let hostBundleId = bundleId.hasSuffix(".ShareExtension")
                 ? String(bundleId.dropLast(".ShareExtension".count))
-                : "com.example.beforeclick"
+                : "com.app.linksniff"
 
             let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
             let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
 
             guard let url = URL(string: "ShareMedia-\(hostBundleId)://dataUrl=\(encoded)") else {
-                NSLog("[BeforeClickShare] Failed to build ShareMedia URL")
+                NSLog("[LinkSniffShare] Failed to build ShareMedia URL")
                 self.finishExtension()
                 return
             }
@@ -151,7 +151,7 @@ class ShareViewController: UIViewController {
             if let application = current as? UIApplication {
                 application.open(url, options: [:]) { [weak self] success in
                     if !success {
-                        NSLog("[BeforeClickShare] UIApplication.open returned false, trying openURL:")
+                        NSLog("[LinkSniffShare] UIApplication.open returned false, trying openURL:")
                         _ = application.perform(NSSelectorFromString("openURL:"), with: url)
                     }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -162,7 +162,7 @@ class ShareViewController: UIViewController {
             }
             responder = current.next
         }
-        NSLog("[BeforeClickShare] No UIApplication in responder chain")
+        NSLog("[LinkSniffShare] No UIApplication in responder chain")
         finishExtension()
     }
 
