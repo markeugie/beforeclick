@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kReleaseMode;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -9,8 +12,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'onboarding/onboarding_flow_page.dart';
 import 'services/breach_monitor_service.dart';
 import 'services/domain_validator.dart';
+import 'services/family_sharing_service.dart';
 import 'widgets/breach_alerts_sheet.dart';
+import 'widgets/family_sharing_sheet.dart';
 import 'widgets/password_leak_check_sheet.dart';
+import 'widgets/qr_scanner_page.dart';
 import 'widgets/splash_loading_screen.dart';
 
 void main() {
@@ -135,10 +141,12 @@ class LinkSniffApp extends StatefulWidget {
   const LinkSniffApp({
     super.key,
     this.validator,
+    this.familySharingService,
     this.showSplash = true,
   });
 
   final DomainValidator? validator;
+  final FamilySharingService? familySharingService;
   final bool showSplash;
 
   @override
@@ -225,6 +233,7 @@ class _LinkSniffAppState extends State<LinkSniffApp> {
   Widget build(BuildContext context) {
     final inspector = LinkInspectorPage(
       validator: widget.validator,
+      familySharingService: widget.familySharingService,
       onBypassSplash: () {
         if (!_skipSplashTrigger.value) {
           _skipSplashTrigger.value = true;
@@ -251,10 +260,12 @@ class LinkInspectorPage extends StatefulWidget {
   const LinkInspectorPage({
     super.key,
     this.validator,
+    this.familySharingService,
     this.onBypassSplash,
   });
 
   final DomainValidator? validator;
+  final FamilySharingService? familySharingService;
   final VoidCallback? onBypassSplash;
 
   @override
@@ -264,7 +275,6 @@ class LinkInspectorPage extends StatefulWidget {
 class _LinkInspectorPageState extends State<LinkInspectorPage>
     with WidgetsBindingObserver {
   static const _shareChannel = MethodChannel('linksniff/share');
-  static const _qrChannel = MethodChannel('linksniff/qr');
   static const _tipsChannel = MethodChannel('linksniff/tips');
 
   late final DomainValidator _validator = widget.validator ?? DomainValidator();
@@ -280,16 +290,23 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
   );
   static const _proPersonalProductId = 'com.app.linksniff.pro.personal';
   static const _proFamilyProductId = 'com.app.linksniff.pro.family';
-  static const _forcePro = bool.fromEnvironment('FORCE_PRO');
+  static const _forcePro = !kReleaseMode && bool.fromEnvironment('FORCE_PRO');
   static const _forceProPlan = String.fromEnvironment(
     'FORCE_PRO_PLAN',
     defaultValue: 'family',
   );
-  static const _monitorTestMode = bool.fromEnvironment('MONITOR_TEST_MODE');
+  static const _monitorTestMode =
+      !kReleaseMode && bool.fromEnvironment('MONITOR_TEST_MODE');
+  static const _enableAndroidFamilyHosting = bool.fromEnvironment(
+    'ENABLE_ANDROID_FAMILY_HOSTING',
+    defaultValue: true,
+  );
 
   late final BreachMonitorService _breachMonitorService = _monitorTestMode
       ? HibpTestBreachMonitorService()
       : BreachMonitorService();
+  late final FamilySharingService _familySharingService =
+      widget.familySharingService ?? HttpFamilySharingService();
 
   bool _isChecking = false;
   bool _onlineCheckEnabled = true;
@@ -299,6 +316,20 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
           ? _proPersonalProductId
           : _proFamilyProductId)
       : null;
+  FamilyState _familyState = FamilyState.empty;
+
+  bool get _isAndroidFamilyMode =>
+      Theme.of(context).platform == TargetPlatform.android;
+  bool get _effectiveIsPro =>
+      _isPro || (_isAndroidFamilyMode && _familyState.isActiveFamily);
+  String? get _effectiveProPlanId => _isPro
+      ? _proPlanId
+      : ((_isAndroidFamilyMode && _familyState.isActiveFamily)
+          ? _familyState.planId
+          : null);
+  bool get _canHostFamily =>
+      (_isAndroidFamilyMode && _enableAndroidFamilyHosting) ||
+      _familyState.isOwner;
   String? _familyPriceLabel;
   String? _personalPriceLabel;
   final ValueNotifier<({bool isPurchasing, bool isRestoring})>
@@ -310,6 +341,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
   bool _hasClipboardUrlPrompt = false;
   bool _clipboardPromptDismissed = false;
   bool _isOnboardingOpen = false;
+  bool _quickVerdictOpen = false;
   bool _tipInProgress = false;
   int _freeOnlineChecksUsed = 0;
   int _activeScanId = 0;
@@ -318,6 +350,8 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
   String? _inputError;
   List<({String id, String label, String price})> _tipProducts = const [];
   List<_ScanLogEntry> _scanLogs = const [];
+  Set<String> _trustedDomains = <String>{};
+  late final Future<void> _trustedDomainsReady = _loadTrustedDomains();
   DomainValidationResult? _result;
   String? _lastHandledUrl;
   DateTime? _lastHandledAt;
@@ -328,9 +362,11 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
     WidgetsBinding.instance.addObserver(this);
     _initSharingIntent();
     _loadProStatus();
+    _loadFamilyState();
     _loadProProducts();
     _loadTipProducts();
     _loadScanLogs();
+    _trustedDomainsReady;
     _checkClipboardForPrompt();
   }
 
@@ -339,7 +375,135 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
     if (state == AppLifecycleState.resumed) {
       _clipboardPromptDismissed = false;
       _checkClipboardForPrompt();
+      _refreshFamilyStateSilently();
     }
+  }
+
+  static String _normalizeTrustedDomain(String host) {
+    var d = host.trim().toLowerCase();
+    while (d.endsWith('.')) {
+      d = d.substring(0, d.length - 1);
+    }
+    if (d.startsWith('www.')) {
+      d = d.substring(4);
+    }
+    return d;
+  }
+
+  bool _isTrustedHost(String host) {
+    final normalized = _normalizeTrustedDomain(host);
+    if (normalized.isEmpty || _trustedDomains.isEmpty) return false;
+    for (final trusted in _trustedDomains) {
+      if (normalized == trusted || normalized.endsWith('.$trusted')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _loadTrustedDomains() async {
+    try {
+      final raw =
+          await _shareChannel.invokeMethod<String>('getTrustedDomains');
+      if (!mounted || raw == null || raw.trim().isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final next = decoded
+            .map((e) => _normalizeTrustedDomain(e.toString()))
+            .where((e) => e.isNotEmpty)
+            .toSet();
+        if (!mounted) return;
+        setState(() => _trustedDomains = next);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveTrustedDomains(Set<String> domains) async {
+    try {
+      await _shareChannel.invokeMethod<void>(
+        'saveTrustedDomains',
+        jsonEncode(domains.toList()..sort()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _trustDomain(String rawDomain) async {
+    final domain = _normalizeTrustedDomain(rawDomain);
+    if (domain.isEmpty) return;
+    final next = {..._trustedDomains, domain};
+    setState(() => _trustedDomains = next);
+    await _saveTrustedDomains(next);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Added $domain to Trusted Sites — it’ll open right away next time.',
+            style: const TextStyle(fontSize: 15),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
+  Future<void> _untrustDomain(String rawDomain) async {
+    final domain = _normalizeTrustedDomain(rawDomain);
+    final next = {..._trustedDomains}..remove(domain);
+    setState(() => _trustedDomains = next);
+    await _saveTrustedDomains(next);
+  }
+
+  Future<void> _loadFamilyState() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final stored = await _familySharingService.loadLocalState();
+      if (!mounted) return;
+      if (stored.isActiveFamily) {
+        setState(() => _familyState = stored);
+        await _refreshFamilyStateSilently();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshFamilyStateSilently() async {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        !_familyState.isActiveFamily) {
+      return;
+    }
+    try {
+      final refreshed = await _familySharingService.refreshStatus(_familyState);
+      if (!mounted) return;
+      setState(() => _familyState = refreshed);
+    } catch (_) {}
+  }
+
+  Future<void> _shareFamilyInvite(String formattedCode) async {
+    final text =
+        'Join my LinkSniff Family plan so you can check suspicious links before you tap!\n\n'
+        'Open LinkSniff → Family Sharing and enter this short code:\n'
+        '$formattedCode\n\n'
+        'Get LinkSniff: $_appShareUrl';
+    try {
+      await _shareChannel.invokeMethod<void>('shareApp', {'text': text});
+    } catch (_) {
+      await _copyShareFallback(text);
+    }
+  }
+
+  void _openFamilySharingSheet() {
+    showFamilySharingSheet(
+      context,
+      service: _familySharingService,
+      initialState: _familyState,
+      canHostFamily: _canHostFamily,
+      onStateChanged: (next) {
+        if (!mounted) return;
+        setState(() => _familyState = next);
+      },
+      onShareInvite: _shareFamilyInvite,
+      onUpgradeTap: _openPaywall,
+    );
   }
 
   Future<void> _checkClipboardForPrompt() async {
@@ -891,7 +1055,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
     }
 
     _urlController.text = extracted;
-    _inspectUrl(extracted);
+    _inspectUrl(extracted, showQuickVerdict: true);
     _scrollToTop();
   }
 
@@ -971,34 +1135,17 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
 
   Future<void> _scanQrCode() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    try {
-      final scanned = await _qrChannel.invokeMethod<String>('scanQr');
-      final text = scanned?.trim() ?? '';
-      if (text.isEmpty) return;
-      final extracted = DomainValidator.extractUrl(text) ?? text;
-      _urlController.text = extracted;
-      await _inspectUrl(extracted);
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.message ?? 'Could not open QR scanner.',
-            style: const TextStyle(fontSize: 16),
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'QR scanning is available on iPhone.',
-            style: TextStyle(fontSize: 16),
-          ),
-        ),
-      );
-    }
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => const QrScannerPage(),
+      ),
+    );
+    if (!mounted) return;
+    final text = scanned?.trim() ?? '';
+    if (text.isEmpty) return;
+    final extracted = DomainValidator.extractUrl(text) ?? text;
+    _urlController.text = extracted;
+    await _inspectUrl(extracted, showQuickVerdict: true);
   }
 
   void _clear() {
@@ -1047,7 +1194,10 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
     }
   }
 
-  Future<void> _inspectUrl(String rawUrl) async {
+  Future<void> _inspectUrl(
+    String rawUrl, {
+    bool showQuickVerdict = false,
+  }) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return;
@@ -1098,6 +1248,38 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       return;
     }
 
+    if (showQuickVerdict) {
+      await _trustedDomainsReady;
+      if (!mounted) return;
+    }
+
+    if (showQuickVerdict &&
+        localResult.riskLevel == RiskLevel.safe &&
+        _isTrustedHost(localResult.domain)) {
+      _activeScanId++;
+      final target = localResult.cleanedUrl ?? localResult.finalUrl;
+      setState(() {
+        _isChecking = false;
+        _scanningUrl = null;
+        _inputError = null;
+        _result = localResult;
+      });
+      _recordScanLog(localResult);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Trusted site — opened ${localResult.domain}',
+              style: const TextStyle(fontSize: 15),
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      await _openCheckedUrl(target);
+      return;
+    }
+
     if (!_onlineCheckEnabled) {
       _activeScanId++;
       setState(() {
@@ -1107,10 +1289,15 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
         _result = localResult;
       });
       _recordScanLog(localResult);
+      if (showQuickVerdict && mounted) {
+        _showQuickVerdictSheet(localResult);
+      }
       return;
     }
 
-    if (!_isPro && _freeOnlineChecksUsed >= _freeOnlineCheckLimit) {
+    if (!_effectiveIsPro &&
+        Theme.of(context).platform == TargetPlatform.iOS &&
+        _freeOnlineChecksUsed >= _freeOnlineCheckLimit) {
       _activeScanId++;
       setState(() {
         _isChecking = false;
@@ -1137,7 +1324,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
     );
     if (!mounted || scanId != _activeScanId) return;
 
-    final shouldCountOnlineCheck = !_isPro && fullResult.onlineCheckUsed;
+    final shouldCountOnlineCheck = !_effectiveIsPro && fullResult.onlineCheckUsed;
     final nextUsed = shouldCountOnlineCheck
         ? _freeOnlineChecksUsed + 1
         : _freeOnlineChecksUsed;
@@ -1153,6 +1340,276 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
           .catchError((_) {});
     }
     _recordScanLog(fullResult);
+    if (showQuickVerdict && mounted) {
+      _showQuickVerdictSheet(fullResult);
+    }
+  }
+
+  void _showQuickVerdictSheet(DomainValidationResult result) {
+    if (_quickVerdictOpen || !mounted) return;
+    _quickVerdictOpen = true;
+    final launchTarget = result.cleanedUrl ?? result.finalUrl;
+    final isSafe = result.riskLevel == RiskLevel.safe;
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+    final (badgeText, fg, bg, icon) = switch (result.riskLevel) {
+      RiskLevel.safe => (
+          'No red flags spotted',
+          appColors.safeFg,
+          appColors.safeBg,
+          Icons.verified_user_rounded,
+        ),
+      RiskLevel.caution => (
+          'Use caution',
+          appColors.cautionFg,
+          appColors.cautionBg,
+          Icons.warning_amber_rounded,
+        ),
+      RiskLevel.high => (
+          'Sniffy caught a scam!',
+          appColors.highFg,
+          appColors.highBg,
+          Icons.gpp_bad_rounded,
+        ),
+    };
+    final topWarnings = result.warnings.take(2).toList();
+    final caughtEarly = !isSafe && !result.webRiskFlagged;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: fg, size: 34),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          badgeText,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: fg,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          result.onlineCheckUsed
+                              ? 'Checked online & on-device'
+                              : 'Local check only — stay cautious',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (caughtEarly) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: appColors.tipBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.bolt_rounded,
+                        size: 18, color: appColors.tipAccent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Caught before browser blocklists',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Text(
+              result.domain.isNotEmpty ? result.domain : launchTarget,
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              launchTarget,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (topWarnings.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...topWarnings.map(
+                (w) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 17, color: fg),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          w,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.35,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (isSafe)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  _openCheckedUrl(launchTarget);
+                },
+                icon: const Icon(Icons.open_in_new_rounded, size: 19),
+                label: const Text(
+                  'Open Website',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              )
+            else
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => Navigator.of(sheetContext).pop(),
+                icon: const Icon(Icons.shield_rounded, size: 19),
+                label: const Text(
+                  'Close & Stay Safe',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
+            const SizedBox(height: 8),
+            if (!isSafe) ...[
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  _askFamilyAboutResult(result);
+                },
+                icon: const Icon(Icons.family_restroom_rounded, size: 19),
+                label: const Text(
+                  'Ask Family (“Is this safe?”)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  _openCheckedUrl(launchTarget);
+                },
+                child: Text(
+                  'Open Website Anyway',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ] else ...[
+              if (result.domain.isNotEmpty)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: _isTrustedHost(result.domain)
+                      ? null
+                      : () {
+                          Navigator.of(sheetContext).pop();
+                          _trustDomain(result.domain);
+                        },
+                  icon: Icon(
+                    _isTrustedHost(result.domain)
+                        ? Icons.verified_rounded
+                        : Icons.bookmark_add_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _isTrustedHost(result.domain)
+                        ? 'Trusted site ✓'
+                        : 'Always trust ${result.domain}',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(sheetContext).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      _quickVerdictOpen = false;
+    });
   }
 
   Future<void> _openCheckedUrl(String url) async {
@@ -1280,6 +1737,17 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
   }
 
   void _openPaywall({String? limitNotice}) {
+    if (Theme.of(context).platform != TargetPlatform.iOS) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Subscriptions are coming soon on Android — enjoy LinkSniff free for now!',
+            style: TextStyle(fontSize: 15),
+          ),
+        ),
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (paywallContext) =>
@@ -1308,6 +1776,69 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
     );
     _scrollToTop();
     _inspectUrl(entry.url);
+  }
+
+  void _openSafetyCheckupSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          minChildSize: 0.48,
+          maxChildSize: 0.94,
+          builder: (_, scrollController) {
+            return Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(sheetContext).colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                    child: _BreachToolsCard(
+                      checkedUrl: _result?.finalUrl,
+                      isPro: _effectiveIsPro,
+                      showBreachAlerts: _enableBreachAlerts,
+                      inSheet: true,
+                      maxMonitoredItems:
+                          _effectiveProPlanId == _proFamilyProductId
+                              ? 5
+                              : (_effectiveIsPro ? 1 : 0),
+                      planLabel: _effectiveProPlanId == _proFamilyProductId
+                          ? 'Sniffy Family'
+                          : (_effectiveIsPro ? 'Sniffy Personal' : 'Free'),
+                      isTestMode: _monitorTestMode,
+                      breachMonitorService: _breachMonitorService,
+                      onUpgradeTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _openPaywall();
+                      },
+                      onOpenUrl: _openFinalUrl,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   void _openAllLogsSheet() {
@@ -1346,7 +1877,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
 
   static const _appShareUrl = String.fromEnvironment(
     'APP_SHARE_URL',
-    defaultValue: 'https://github.com/markeugie/beforeclick',
+    defaultValue: 'https://linksniff.app',
   );
 
   Future<void> _shareApp() async {
@@ -1366,7 +1897,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
 
     return switch (result.riskLevel) {
       RiskLevel.safe =>
-        'Sniffy checked this link with LinkSniff and it looks safe:\n$targetUrl\n\nCheck links before you tap: $_appShareUrl',
+        'Sniffy checked this link with LinkSniff and spotted no red flags:\n$targetUrl\n\nCheck links before you tap: $_appShareUrl',
       RiskLevel.caution =>
         'Heads up — Sniffy checked $hostLabel with LinkSniff and noticed some caution signs:\n$targetUrl\n\nCheck links before you tap: $_appShareUrl',
       RiskLevel.high =>
@@ -1377,6 +1908,23 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
 
   Future<void> _shareResult(DomainValidationResult result) async {
     final text = _buildResultShareText(result);
+    try {
+      await _shareChannel.invokeMethod<void>('shareApp', {'text': text});
+    } catch (_) {
+      await _copyShareFallback(text);
+    }
+  }
+
+  Future<void> _askFamilyAboutResult(DomainValidationResult result) async {
+    final hostLabel =
+        result.domain.isNotEmpty ? result.domain : result.finalUrl;
+    final topWarning =
+        result.warnings.isNotEmpty ? '\nWarning sign: ${result.warnings.first}' : '';
+    final verdict = result.riskLevel == RiskLevel.high
+        ? 'Sniffy flagged this as a likely scam'
+        : 'Sniffy noticed some caution signs';
+    final text =
+        'Hey — is this link safe? $verdict ($hostLabel).$topWarning\n\nChecked with LinkSniff: $_appShareUrl';
     try {
       await _shareChannel.invokeMethod<void>('shareApp', {'text': text});
     } catch (_) {
@@ -1496,9 +2044,9 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                   ),
                 ),
                 const SizedBox(height: 14),
-                for (final step in steps)
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
                   Container(
-                    margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: appColors.surfaceContainer,
@@ -1516,7 +2064,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                             shape: BoxShape.circle,
                           ),
                           child: Text(
-                            step.number,
+                            steps[i].number,
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -1533,7 +2081,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      step.title,
+                                      steps[i].title,
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
@@ -1542,7 +2090,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                                     ),
                                   ),
                                   Icon(
-                                    step.icon,
+                                    steps[i].icon,
                                     size: 18,
                                     color: colorScheme.primary,
                                   ),
@@ -1550,7 +2098,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                step.description,
+                                steps[i].description,
                                 style: TextStyle(
                                   fontSize: 15,
                                   height: 1.35,
@@ -1563,12 +2111,13 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                       ],
                     ),
                   ),
-                const SizedBox(height: 6),
+                ],
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: appColors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1592,10 +2141,11 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                     ],
                   ),
                 ),
+                const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: _isPro ? appColors.safeBg : appColors.tipBg,
+                    color: _effectiveIsPro ? appColors.safeBg : appColors.tipBg,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Column(
@@ -1604,22 +2154,30 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                       Row(
                         children: [
                           Icon(
-                            _isPro
+                            _effectiveIsPro
                                 ? Icons.verified_rounded
                                 : Icons.workspace_premium_outlined,
                             size: 20,
-                            color: _isPro
+                            color: _effectiveIsPro
                                 ? appColors.safeFg
                                 : appColors.tipAccent,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              _isPro
-                                  ? (_proPlanId == _proFamilyProductId
-                                      ? 'Sniffy Family Active — Up to 5 members'
-                                      : 'Sniffy Personal Active — 1 person')
-                                  : 'Free Plan ($_freeOnlineChecksUsed/$_freeOnlineCheckLimit deep scans used)',
+                              _familyState.isMember
+                                  ? 'Sniffy Family Active — Shared (${_familyState.memberCount}/${_familyState.maxMembers})'
+                                  : _familyState.isOwner
+                                      ? 'Sniffy Family Owner — ${_familyState.memberCount}/${_familyState.maxMembers} members'
+                                      : Theme.of(context).platform !=
+                                              TargetPlatform.iOS
+                                          ? 'LinkSniff Android — Free Launch & Family Beta'
+                                          : (_effectiveIsPro
+                                              ? (_effectiveProPlanId ==
+                                                      _proFamilyProductId
+                                                  ? 'Sniffy Family Active — Up to 5 members'
+                                                  : 'Sniffy Personal Active — 1 person')
+                                              : 'Free Plan ($_freeOnlineChecksUsed/$_freeOnlineCheckLimit deep scans used)'),
                               style: TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
@@ -1631,52 +2189,194 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'No VPN · No SMS reading · No account required.',
+                        Theme.of(context).platform == TargetPlatform.iOS &&
+                                _proPlanId == _proFamilyProductId
+                            ? 'Shared automatically with your Apple Family Sharing group. No VPN · No SMS reading · No account required.'
+                            : 'No VPN · No SMS reading · No account required.',
                         style: TextStyle(
                           fontSize: 13,
+                          height: 1.35,
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (!_isPro)
-                            Expanded(
-                              child: FilledButton.tonal(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(42),
-                                  shape: const StadiumBorder(),
-                                ),
-                                onPressed: () {
-                                  Navigator.of(sheetContext).pop();
-                                  _openPaywall();
-                                },
-                                child: const Text(
-                                  'Upgrade to Pro',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          if (Theme.of(context).platform ==
+                              TargetPlatform.android)
+                            FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () {
+                                Navigator.of(sheetContext).pop();
+                                _openFamilySharingSheet();
+                              },
+                              icon: const Icon(Icons.family_restroom_rounded,
+                                  size: 18),
+                              label: Text(
+                                _familyState.isActiveFamily
+                                    ? 'Manage Family'
+                                    : 'Family Sharing',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                          if (!_isPro) const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: () => _restorePurchases(sheetContext),
-                            child: const Text(
-                              'Restore Purchases',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
+                          if (!_effectiveIsPro &&
+                              Theme.of(context).platform == TargetPlatform.iOS)
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () {
+                                Navigator.of(sheetContext).pop();
+                                _openPaywall();
+                              },
+                              child: const Text(
+                                'Upgrade to Pro',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
+                          if (Theme.of(context).platform == TargetPlatform.iOS)
+                            TextButton(
+                              onPressed: () => _restorePurchases(sheetContext),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Restore Purchases',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                if (_trustedDomains.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: appColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.bolt_rounded,
+                                size: 18, color: colorScheme.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Trusted sites (Fast Pass)',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: (_trustedDomains.toList()..sort())
+                              .map(
+                                (domain) => InputChip(
+                                  label: Text(domain),
+                                  onDeleted: () {
+                                    _untrustDomain(domain);
+                                    Navigator.of(sheetContext).pop();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Removed $domain from Trusted Sites.',
+                                          style: const TextStyle(fontSize: 15),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Material(
+                  color: appColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _openOnboarding();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Theme.of(context).platform == TargetPlatform.iOS
+                                ? Icons.ios_share_rounded
+                                : Icons.share_rounded,
+                            size: 20,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Share Sheet Pin Guide',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  _shareSheetPinned
+                                      ? 'Marked as pinned · tap to view guide again'
+                                      : 'Quick 3-step setup to check links faster',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
@@ -1738,6 +2438,10 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
               ),
             ),
+            if (_effectiveIsPro) ...[
+              const SizedBox(width: 8),
+              const _ProBadge(),
+            ],
           ],
         ),
         actions: [
@@ -1831,7 +2535,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                 controller: _urlController,
                 isChecking: _isChecking,
                 hasText: hasInput,
-                showQrButton: isIOS,
+                showQrButton: true,
                 onChanged: () {
                   final raw = _urlController.text;
                   // If the user long-press pasted an entire SMS/email containing a link,
@@ -1874,7 +2578,8 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
               _OnlineCheckToggleCard(
                 enabled: _onlineCheckEnabled,
                 isChecking: _isChecking,
-                isPro: _isPro,
+                isPro: _effectiveIsPro,
+                showUpgrade: isIOS,
                 freeChecksRemaining:
                     (_freeOnlineCheckLimit - _freeOnlineChecksUsed)
                         .clamp(0, _freeOnlineCheckLimit),
@@ -1886,6 +2591,10 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                       : null,
                 ),
               ),
+              if (_scanLogs.isNotEmpty && _result == null && !_isChecking) ...[
+                const SizedBox(height: 10),
+                _ProtectionStatsPill(logs: _scanLogs),
+              ],
               const SizedBox(height: 12),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
@@ -1908,6 +2617,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                               result: _result!,
                               onOpen: _openCheckedUrl,
                               onShare: () => _shareResult(_result!),
+                              onAskFamily: () => _askFamilyAboutResult(_result!),
                             ),
                           )
                         : const SizedBox.shrink(),
@@ -1916,31 +2626,20 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                 isIOS: isIOS,
                 isPinned: _shareSheetPinned,
                 onOpenGuide: _openOnboarding,
-                onTogglePinned: () => _setShareSheetPinned(!_shareSheetPinned),
+                onTogglePinned: () =>
+                    _setShareSheetPinned(!_shareSheetPinned),
               ),
-              const SizedBox(height: 16),
-              _BreachToolsCard(
-                checkedUrl: _result?.finalUrl,
-                isPro: _isPro,
-                showBreachAlerts: _enableBreachAlerts,
-                maxMonitoredItems: _proPlanId == _proFamilyProductId
-                    ? 5
-                    : (_isPro ? 1 : 0),
-                planLabel: _proPlanId == _proFamilyProductId
-                    ? 'Sniffy Family'
-                    : (_isPro ? 'Sniffy Personal' : 'Free'),
-                isTestMode: _monitorTestMode,
-                breachMonitorService: _breachMonitorService,
-                onUpgradeTap: () => _openPaywall(),
-                onOpenUrl: _openFinalUrl,
+              const SizedBox(height: 12),
+              _QuickToolsRow(
+                showFamily: !isIOS,
+                familyActive: _familyState.isActiveFamily,
+                historyCount: _scanLogs.length,
+                onSafetyTap: _openSafetyCheckupSheet,
+                onHistoryTap: _openAllLogsSheet,
+                onFamilyTap: _openFamilySharingSheet,
               ),
-              const SizedBox(height: 16),
-              _ScanLogsCard(
-                logs: _scanLogs,
-                onSelectLog: _inspectFromHistory,
-                onViewAll: _openAllLogsSheet,
-                onClear: _clearScanLogs,
-              ),
+              const SizedBox(height: 12),
+              _FirstAidCard(onOpenUrl: _openFinalUrl),
               if (_showTipJar && isIOS) ...[
                 const SizedBox(height: 16),
                 _TipJarCard(
@@ -2436,7 +3135,7 @@ class _ShareSheetGuideCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Quick 4-step guide for Safari & SMS',
+                      'Quick 3-step guide for Safari & SMS',
                       style: TextStyle(
                         fontSize: 13,
                         color: colorScheme.onSurfaceVariant,
@@ -2534,44 +3233,66 @@ class _GeminiPromptComposer extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                child: Row(
                   children: [
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: appColors.cardSurface,
-                        foregroundColor: colorScheme.onSurface,
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: isChecking ? null : onPaste,
-                      icon: const Icon(Icons.content_paste_rounded, size: 20),
-                      label: const Text(
-                        'Paste & Check',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                    ),
-                    if (showQrButton)
-                      FilledButton.tonalIcon(
+                    Expanded(
+                      child: FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
                           backgroundColor: appColors.cardSurface,
                           foregroundColor: colorScheme.onSurface,
                           minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        onPressed: isChecking ? null : onScanQr,
-                        icon: const Icon(
-                          Icons.qr_code_scanner_rounded,
-                          size: 20,
-                        ),
-                        label: const Text(
-                          'Scan QR',
-                          style: TextStyle(fontSize: 16),
+                        onPressed: isChecking ? null : onPaste,
+                        icon: const Icon(Icons.content_paste_rounded, size: 18),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Paste & Check',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
+                    ),
+                    if (showQrButton) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: appColors.cardSurface,
+                            foregroundColor: colorScheme.onSurface,
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: isChecking ? null : onScanQr,
+                          icon: const Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 18,
+                          ),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Scan QR',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -2601,6 +3322,7 @@ class _OnlineCheckToggleCard extends StatelessWidget {
     required this.enabled,
     required this.isChecking,
     required this.isPro,
+    this.showUpgrade = true,
     required this.freeChecksRemaining,
     required this.freeCheckLimit,
     required this.onToggle,
@@ -2610,6 +3332,7 @@ class _OnlineCheckToggleCard extends StatelessWidget {
   final bool enabled;
   final bool isChecking;
   final bool isPro;
+  final bool showUpgrade;
   final int freeChecksRemaining;
   final int freeCheckLimit;
   final VoidCallback onToggle;
@@ -2625,8 +3348,8 @@ class _OnlineCheckToggleCard extends StatelessWidget {
 
     final subtitle = isPro
         ? (enabled
-            ? 'Unlimited deep safety scans active • No VPN'
-            : 'Paused — on-device check only (Pro active)')
+            ? 'Unlimited deep scans active • No VPN'
+            : 'Paused — on-device check only')
         : (enabled
             ? (limitReached
                 ? 'Free scans used ($freeCheckLimit/$freeCheckLimit this month) — tap to unlock unlimited'
@@ -2637,72 +3360,59 @@ class _OnlineCheckToggleCard extends StatelessWidget {
 
     return Material(
       color: bgColor,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: isChecking ? null : (enabled && limitReached ? onUpgrade : onToggle),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: appColors.cardSurface,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   enabled ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
                   color: accentColor,
-                  size: 22,
+                  size: 19,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Flexible(
                           child: Text(
                             'Online Safety Check',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15.5,
                               fontWeight: FontWeight.w600,
+                              height: 1.15,
                               color: colorScheme.onSurface,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        if (isPro)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: appColors.safeFg,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              'PRO',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                                color: appColors.cardSurface,
-                              ),
-                            ),
-                          )
-                        else
+                        if (isPro) ...[
+                          const SizedBox(width: 8),
+                          _ProBadge(muted: !enabled),
+                        ] else if (showUpgrade) ...[
+                          const SizedBox(width: 8),
                           InkWell(
                             onTap: isChecking ? null : onUpgrade,
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                                horizontal: 9,
+                                vertical: 3,
                               ),
                               decoration: BoxDecoration(
                                 color: appColors.cardSurface,
@@ -2717,11 +3427,13 @@ class _OnlineCheckToggleCard extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
+                                  height: 1.0,
                                   color: colorScheme.primary,
                                 ),
                               ),
                             ),
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -2753,17 +3465,68 @@ class _OnlineCheckToggleCard extends StatelessWidget {
   }
 }
 
+class _ProtectionStatsPill extends StatelessWidget {
+  const _ProtectionStatsPill({required this.logs});
+
+  final List<_ScanLogEntry> logs;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+    final riskyCount =
+        logs.where((entry) => entry.riskLevel != RiskLevel.safe).length;
+    final linkWord = logs.length == 1 ? 'link' : 'links';
+    final message = riskyCount > 0
+        ? 'Sniffy checked ${logs.length} $linkWord · flagged $riskyCount risky ${riskyCount == 1 ? 'site' : 'sites'}'
+        : 'Sniffy checked ${logs.length} $linkWord · all clear so far';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: riskyCount > 0 ? appColors.cautionBg : appColors.safeBg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            riskyCount > 0
+                ? Icons.shield_outlined
+                : Icons.verified_user_outlined,
+            size: 16,
+            color: riskyCount > 0 ? appColors.cautionFg : appColors.safeFg,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ResultCard extends StatefulWidget {
   const _ResultCard({
     required this.result,
     required this.onOpen,
     required this.onShare,
+    this.onAskFamily,
     this.isDemo = false,
   });
 
   final DomainValidationResult result;
   final Future<void> Function(String url) onOpen;
   final VoidCallback onShare;
+  final VoidCallback? onAskFamily;
   final bool isDemo;
 
   @override
@@ -2781,7 +3544,7 @@ class _ResultCardState extends State<_ResultCard> {
 
     final (label, color, bgColor, icon) = switch (result.riskLevel) {
       RiskLevel.safe => (
-          'Sniffy says: Looks safe!',
+          'No red flags spotted',
           appColors.safeFg,
           appColors.safeBg,
           Icons.verified_user_rounded,
@@ -2973,6 +3736,43 @@ class _ResultCardState extends State<_ResultCard> {
             ),
           ),
           const SizedBox(height: 16),
+          if (result.onlineCheckUsed &&
+              !result.webRiskFlagged &&
+              result.riskLevel != RiskLevel.safe) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: appColors.cautionBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: appColors.cautionFg.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.bolt_rounded,
+                    size: 18,
+                    color: appColors.cautionFg,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Caught before browser blocklists — too new for Google’s blocklist yet, but Sniffy spotted warning signs.',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           if (result.aiExplanation != null &&
               result.aiExplanation!.isNotEmpty) ...[
             Container(
@@ -3300,6 +4100,23 @@ class _ResultCardState extends State<_ResultCard> {
           if (!widget.isDemo) ...[
             const SizedBox(height: 18),
             if (result.riskLevel == RiskLevel.high) ...[
+              if (widget.onAskFamily != null) ...[
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: appColors.surfaceContainer,
+                    foregroundColor: colorScheme.onSurface,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: widget.onAskFamily,
+                  icon: const Icon(Icons.family_restroom_rounded, size: 20),
+                  label: const Text(
+                    'Ask Family (“Is this safe?”)',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
                   backgroundColor: appColors.surfaceContainer,
@@ -3389,6 +4206,22 @@ class _ResultCardState extends State<_ResultCard> {
                   style: TextStyle(fontSize: 16),
                 ),
               ),
+              if (result.riskLevel == RiskLevel.caution &&
+                  widget.onAskFamily != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: widget.onAskFamily,
+                  icon: const Icon(Icons.family_restroom_rounded, size: 20),
+                  label: const Text(
+                    'Ask Family (“Is this safe?”)',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ],
           ],
         ],
@@ -3580,11 +4413,377 @@ class _DomainAgeRow extends StatelessWidget {
   }
 }
 
+class _QuickToolsRow extends StatelessWidget {
+  const _QuickToolsRow({
+    required this.showFamily,
+    required this.familyActive,
+    required this.historyCount,
+    required this.onSafetyTap,
+    required this.onHistoryTap,
+    required this.onFamilyTap,
+  });
+
+  final bool showFamily;
+  final bool familyActive;
+  final int historyCount;
+  final VoidCallback onSafetyTap;
+  final VoidCallback onHistoryTap;
+  final VoidCallback onFamilyTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = <Widget>[
+      Expanded(
+        child: _QuickToolTile(
+          icon: Icons.security_rounded,
+          label: 'Safety Checkup',
+          onTap: onSafetyTap,
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: _QuickToolTile(
+          icon: Icons.history_rounded,
+          label: historyCount > 0 ? 'History ($historyCount)' : 'History',
+          onTap: onHistoryTap,
+        ),
+      ),
+      if (showFamily) ...[
+        const SizedBox(width: 10),
+        Expanded(
+          child: _QuickToolTile(
+            icon: Icons.family_restroom_rounded,
+            label: 'Family Sharing',
+            highlightDot: familyActive,
+            onTap: onFamilyTap,
+          ),
+        ),
+      ],
+    ];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: tiles,
+    ).withIntrinsicHeight();
+  }
+}
+
+extension _IntrinsicHeightExt on Widget {
+  Widget withIntrinsicHeight() => IntrinsicHeight(child: this);
+}
+
+class _QuickToolTile extends StatelessWidget {
+  const _QuickToolTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlightDot = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool highlightDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+
+    return Material(
+      color: appColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(icon, size: 22, color: colorScheme.primary),
+                  if (highlightDot)
+                    Positioned(
+                      right: -4,
+                      top: -2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: appColors.safeFg,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProBadge extends StatelessWidget {
+  const _ProBadge({this.muted = false});
+
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: muted
+            ? colorScheme.onSurfaceVariant.withValues(alpha: 0.16)
+            : appColors.safeFg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        'PRO',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          height: 1.0,
+          letterSpacing: 0.6,
+          color: muted
+              ? colorScheme.onSurfaceVariant
+              : (isDark ? const Color(0xFF0A1F12) : Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+class _FirstAidCard extends StatefulWidget {
+  const _FirstAidCard({this.onOpenUrl});
+
+  final Future<void> Function(String url)? onOpenUrl;
+
+  @override
+  State<_FirstAidCard> createState() => _FirstAidCardState();
+}
+
+class _FirstAidCardState extends State<_FirstAidCard> {
+  static const _idcareUrl = 'https://www.idcare.org/';
+  static const _scamwatchUrl = 'https://www.scamwatch.gov.au/report-a-scam';
+
+  final _cardKey = GlobalKey();
+  late final TapGestureRecognizer _idcareRecognizer;
+  late final TapGestureRecognizer _scamwatchRecognizer;
+  bool _expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _idcareRecognizer = TapGestureRecognizer()
+      ..onTap = () => _launch(_idcareUrl);
+    _scamwatchRecognizer = TapGestureRecognizer()
+      ..onTap = () => _launch(_scamwatchUrl);
+  }
+
+  @override
+  void dispose() {
+    _idcareRecognizer.dispose();
+    _scamwatchRecognizer.dispose();
+    super.dispose();
+  }
+
+  void _launch(String url) {
+    final handler = widget.onOpenUrl;
+    if (handler != null) {
+      handler(url);
+    } else {
+      final uri = Uri.tryParse(url);
+      if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+        launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
+  }
+
+  void _toggleExpanded() {
+    final willExpand = !_expanded;
+    setState(() => _expanded = willExpand);
+    if (willExpand) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _cardKey.currentContext;
+        if (target != null && mounted) {
+          Scrollable.ensureVisible(
+            target,
+            alignment: 0.25,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+  }
+
+  static const _steps = [
+    'Close the page right away — do not enter passwords, codes, or card details.',
+    'If you entered bank or card details, call your bank using the number on the back of your card.',
+    'Change the password on any account you typed in, and turn on 2-step verification.',
+    'If you shared ID (licence, Medicare, passport), contact IDCARE for free guidance.',
+    'Report the text or link to Scamwatch to help protect other Australians.',
+  ];
+
+  Widget _buildStepText(
+    int index,
+    ColorScheme colorScheme,
+    _AppSemanticColors appColors,
+  ) {
+    final baseStyle = TextStyle(
+      fontSize: 13.5,
+      height: 1.38,
+      color: colorScheme.onSurface,
+    );
+    final linkStyle = baseStyle.copyWith(
+      color: appColors.highFg,
+      fontWeight: FontWeight.w700,
+      decoration: TextDecoration.underline,
+      decorationColor: appColors.highFg,
+    );
+
+    if (index == 3) {
+      return Text.rich(
+        TextSpan(
+          style: baseStyle,
+          children: [
+            const TextSpan(
+              text: 'If you shared ID (licence, Medicare, passport), contact ',
+            ),
+            TextSpan(
+              text: 'IDCARE',
+              style: linkStyle,
+              recognizer: _idcareRecognizer,
+            ),
+            const TextSpan(text: ' for free guidance.'),
+          ],
+        ),
+      );
+    }
+
+    if (index == 4) {
+      return Text.rich(
+        TextSpan(
+          style: baseStyle,
+          children: [
+            const TextSpan(text: 'Report the text or link to '),
+            TextSpan(
+              text: 'Scamwatch',
+              style: linkStyle,
+              recognizer: _scamwatchRecognizer,
+            ),
+            const TextSpan(text: ' to help protect other Australians.'),
+          ],
+        ),
+      );
+    }
+
+    return Text(_steps[index], style: baseStyle);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = context.appColors;
+
+    return Material(
+      key: _cardKey,
+      color: appColors.highBg,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: _toggleExpanded,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.medical_services_outlined,
+                    size: 20,
+                    color: appColors.highFg,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Already clicked a bad link?',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: appColors.highFg,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    _expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: appColors.highFg,
+                  ),
+                ],
+              ),
+              if (_expanded) ...[
+                const SizedBox(height: 10),
+                for (var i = 0; i < _steps.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${i + 1}. ',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildStepText(i, colorScheme, appColors),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BreachToolsCard extends StatefulWidget {
   const _BreachToolsCard({
     required this.checkedUrl,
     required this.isPro,
     this.showBreachAlerts = false,
+    this.inSheet = false,
     required this.maxMonitoredItems,
     required this.planLabel,
     required this.isTestMode,
@@ -3596,6 +4795,7 @@ class _BreachToolsCard extends StatefulWidget {
   final String? checkedUrl;
   final bool isPro;
   final bool showBreachAlerts;
+  final bool inSheet;
   final int maxMonitoredItems;
   final String planLabel;
   final bool isTestMode;
@@ -3608,13 +4808,6 @@ class _BreachToolsCard extends StatefulWidget {
 }
 
 class _BreachToolsCardState extends State<_BreachToolsCard> {
-  bool _showFirstAid = false;
-
-  void _openFirstAidSteps() {
-    setState(() {
-      _showFirstAid = !_showFirstAid;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -3702,21 +4895,7 @@ class _BreachToolsCardState extends State<_BreachToolsCard> {
       ),
     ];
 
-    const firstAidSteps = [
-      'Close the page right away — do not enter passwords, codes, or card details.',
-      'If you entered bank or card details, call your bank using the number on the back of your card.',
-      'Change the password on any account you typed in, and turn on 2-step verification.',
-      'If you shared ID (licence, Medicare, passport), contact IDCARE for free guidance.',
-      'Report the text or link to Scamwatch to help protect other Australians.',
-    ];
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: appColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
+    final content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -3832,82 +5011,6 @@ class _BreachToolsCardState extends State<_BreachToolsCard> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
-          Material(
-            color: appColors.highBg,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _openFirstAidSteps,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.medical_services_outlined,
-                          size: 20,
-                          color: appColors.highFg,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Already clicked a bad link?',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              color: appColors.highFg,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          _showFirstAid
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          color: appColors.highFg,
-                        ),
-                      ],
-                    ),
-                    if (_showFirstAid) ...[
-                      const SizedBox(height: 10),
-                      for (var i = 0; i < firstAidSteps.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 7),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${i + 1}. ',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  firstAidSteps[i],
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    height: 1.38,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
           for (final group in groups) ...[
             const SizedBox(height: 14),
             Text(
@@ -4018,7 +5121,17 @@ class _BreachToolsCardState extends State<_BreachToolsCard> {
             ],
           ],
         ],
+      );
+    if (widget.inSheet) {
+      return content;
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: appColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(22),
       ),
+      child: content,
     );
   }
 }
@@ -4180,9 +5293,9 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
     final pinned = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Did you pin Sniff?'),
+        title: const Text('Did you pin LinkSniff?'),
         content: const Text(
-          'If Sniff is in your Favourites now, you can check links in one tap from Messages, Safari, or WhatsApp.',
+          'If LinkSniff is in your Favourites now, you can check links in one tap from Messages, Safari, or WhatsApp.',
         ),
         actions: [
           TextButton(
@@ -4229,24 +5342,24 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
             ),
             (
               number: '2',
-              text: 'Tap Edit → green + next to Sniff',
+              text: 'Tap Edit → green + next to LinkSniff',
               icon: Icons.add_circle_outline_rounded,
             ),
             (
               number: '3',
-              text: 'Tap Done to keep Sniff in your top row',
+              text: 'Tap Done to keep LinkSniff in your top row',
               icon: Icons.check_circle_outline_rounded,
             ),
           ]
         : const [
             (
               number: '1',
-              text: 'Tap Share in any message or browser, then pick Sniff.',
+              text: 'Tap Share in any message or browser, then pick LinkSniff.',
               icon: Icons.share_rounded,
             ),
             (
               number: '2',
-              text: 'Tip: Long-press Sniff to pin it to the top.',
+              text: 'Tip: Long-press LinkSniff to pin it to the top.',
               icon: Icons.push_pin_outlined,
             ),
           ];
@@ -4257,7 +5370,7 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
         backgroundColor: colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         title: const Text(
-          'Pin Sniff (Optional)',
+          'Pin LinkSniff (Optional)',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
       ),
@@ -4267,37 +5380,84 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Exact icon & label matcher so users spot "Sniff" immediately.
+              // Clean Share Sheet icon preview matching what users see on iOS & Android.
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: appColors.tipBg,
-                  borderRadius: BorderRadius.circular(16),
+                  color: appColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: colorScheme.primary.withValues(alpha: 0.25),
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.7),
                   ),
                 ),
                 child: Row(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        'assets/icon/linksniff_icon.png',
-                        width: 40,
-                        height: 40,
-                        fit: BoxFit.cover,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: appColors.cardSurface,
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: Image.asset(
+                              'assets/icon/linksniff_icon.png',
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'LinkSniff',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
-                      child: Text(
-                        'Look for this icon named “Sniff” in the Share Sheet.',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          height: 1.3,
-                          color: colorScheme.onSurface,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Look for LinkSniff in the Share Sheet',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            isIOS
+                                ? 'Scroll right and tap More (•••) if you don’t see it yet.'
+                                : 'Long-press the icon to pin it to your top row.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.3,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -4599,107 +5759,6 @@ class _ScanLogEntry {
   }
 }
 
-class _ScanLogsCard extends StatelessWidget {
-  const _ScanLogsCard({
-    required this.logs,
-    required this.onSelectLog,
-    required this.onViewAll,
-    required this.onClear,
-  });
-
-  final List<_ScanLogEntry> logs;
-  final void Function(_ScanLogEntry entry) onSelectLog;
-  final VoidCallback onViewAll;
-  final VoidCallback onClear;
-
-  static const _inlineLimit = 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final appColors = context.appColors;
-    final visibleLogs = logs.take(_inlineLimit).toList(growable: false);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: appColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.history_rounded,
-                size: 20,
-                color: colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Recent Scans',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              if (logs.isNotEmpty)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    minimumSize: const Size(44, 44),
-                  ),
-                  onPressed: onClear,
-                  child: const Text(
-                    'Clear',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                ),
-            ],
-          ),
-          if (logs.isEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'No links scanned yet.',
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            for (var i = 0; i < visibleLogs.length; i++) ...[
-              if (i > 0) const SizedBox(height: 8),
-              _ScanLogRow(
-                entry: visibleLogs[i],
-                onTap: () => onSelectLog(visibleLogs[i]),
-              ),
-            ],
-            if (logs.length > _inlineLimit) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                  ),
-                  onPressed: onViewAll,
-                  child: Text('View all ${logs.length} scans'),
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _ScanLogsSheetContent extends StatelessWidget {
   const _ScanLogsSheetContent({
     required this.logs,
@@ -4815,7 +5874,7 @@ class _ScanLogRow extends StatelessWidget {
 
     final (riskLabel, riskColor, riskBg, riskIcon) = switch (entry.riskLevel) {
       RiskLevel.safe => (
-          'Looks safe',
+          'No red flags',
           appColors.safeFg,
           appColors.safeBg,
           Icons.verified_user_rounded,

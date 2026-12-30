@@ -155,6 +155,29 @@ import UserNotifications
           let payload = call.arguments as? String ?? "[]"
           UserDefaults.standard.set(payload, forKey: "scanLogs")
           result(nil)
+        } else if call.method == "getDeviceId" {
+          if let existing = UserDefaults.standard.string(forKey: "familyDeviceId"), !existing.isEmpty {
+            result(existing)
+          } else {
+            let created = UUID().uuidString.lowercased()
+            UserDefaults.standard.set(created, forKey: "familyDeviceId")
+            result(created)
+          }
+        } else if call.method == "getFamilyState" {
+          result(UserDefaults.standard.string(forKey: "familyState"))
+        } else if call.method == "saveFamilyState" {
+          if let payload = call.arguments as? String, !payload.isEmpty {
+            UserDefaults.standard.set(payload, forKey: "familyState")
+          } else {
+            UserDefaults.standard.removeObject(forKey: "familyState")
+          }
+          result(nil)
+        } else if call.method == "getTrustedDomains" {
+          result(UserDefaults.standard.string(forKey: "trustedDomains"))
+        } else if call.method == "saveTrustedDomains" {
+          let payload = call.arguments as? String ?? "[]"
+          UserDefaults.standard.set(payload, forKey: "trustedDomains")
+          result(nil)
         } else {
           result(FlutterMethodNotImplemented)
         }
@@ -574,7 +597,7 @@ import UserNotifications
       if customText == nil {
         let fallbackUrl = (customUrl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
           ? customUrl!.trimmingCharacters(in: .whitespacesAndNewlines)
-          : "https://github.com/markeugie/beforeclick"
+          : "https://linksniff.app"
         if let url = URL(string: fallbackUrl) {
           items.append(url)
         }

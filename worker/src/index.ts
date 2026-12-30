@@ -13,6 +13,16 @@ import {
   sendOtp,
   sendPushAlert,
 } from "./providers";
+import {
+  cleanupExpiredFamilyRecords,
+  handleFamilyInvite,
+  handleFamilyJoin,
+  handleFamilyLeave,
+  handleFamilyRemoveMember,
+  handleFamilyRevokeInvite,
+  handleFamilyStatus,
+} from "./family";
+import { handleExpandUrl } from "./expand";
 
 interface MonitoredRow {
   id: string;
@@ -35,9 +45,10 @@ interface OtpRow {
 }
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://linksniff.app",
   "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,X-LinkSniff-Pro-Receipt",
+  "Access-Control-Allow-Headers":
+    "Content-Type,X-LinkSniff-Pro-Receipt,X-LinkSniff-Owner-Token,X-LinkSniff-Member-Token",
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -373,12 +384,13 @@ async function runScheduledChecks(env: Env): Promise<void> {
     return;
   }
 
-  // Clean expired OTP rows first.
+  // Clean expired OTP rows and stale family invites/rate-limit windows first.
   await env.MONITOR_DB.prepare(
     "DELETE FROM otp_challenges WHERE expires_at < ?",
   )
     .bind(new Date().toISOString())
     .run();
+  await cleanupExpiredFamilyRecords(env);
 
   // Gentle batch of 20 items per run to respect HIBP Core 10 RPM cap.
   const rows = await env.MONITOR_DB.prepare(
@@ -468,6 +480,27 @@ export default {
       }
       if (request.method === "POST" && path === "/monitor/push-token") {
         return await handleRegisterPushToken(request, env);
+      }
+      if (request.method === "POST" && path === "/family/invite") {
+        return await handleFamilyInvite(request, env, jsonResponse, verifyProAccess);
+      }
+      if (request.method === "POST" && path === "/family/join") {
+        return await handleFamilyJoin(request, env, jsonResponse);
+      }
+      if (request.method === "GET" && path === "/family/status") {
+        return await handleFamilyStatus(request, env, jsonResponse);
+      }
+      if (request.method === "POST" && path === "/family/remove-member") {
+        return await handleFamilyRemoveMember(request, env, jsonResponse);
+      }
+      if (request.method === "POST" && path === "/family/revoke-invite") {
+        return await handleFamilyRevokeInvite(request, env, jsonResponse);
+      }
+      if (request.method === "POST" && path === "/family/leave") {
+        return await handleFamilyLeave(request, env, jsonResponse);
+      }
+      if (request.method === "POST" && path === "/expand") {
+        return await handleExpandUrl(request, env, jsonResponse);
       }
       const deleteMatch = path.match(/^\/monitor\/([^/]+)$/);
       if (request.method === "DELETE" && deleteMatch) {

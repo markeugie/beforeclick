@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkSniff Video Preview Studio — Authentic iPhone POV Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #EF4444;
+      --accent-soft: rgba(239, 68, 68, 0.16);
+      --accent-glow: rgba(239, 68, 68, 0.45);
+      --wall-1: #0b1120;
+      --wall-2: #1e1b4b;
+      --wall-3: #090d16;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top left, #111827, #04060b 70%);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* 9:16 iPhone 15/16 Pro Frame */
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: 348px;
+      aspect-ratio: 9 / 16;
+      border-radius: 44px;
+      overflow: hidden;
+      border: 9px solid #1c1c1e;
+      box-shadow:
+        0 28px 65px -12px rgba(0, 0, 0, 0.9),
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        0 0 45px -12px var(--accent-glow);
+      background: #000000;
+      transition: box-shadow 0.4s ease;
+      user-select: none;
+    }
+
+    /* Dynamic iOS Wallpaper */
+    .ios-wallpaper {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 25% 20%, var(--wall-2), transparent 60%),
+        radial-gradient(circle at 80% 75%, var(--accent-soft), transparent 55%),
+        linear-gradient(170deg, var(--wall-1), var(--wall-3));
+      transition: background 0.5s ease;
+    }
+
+    /* Dynamic Island */
+    .dynamic-island {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 25px;
+      background: #000;
+      border-radius: 999px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+    }
+
+    .rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 6px #ef4444;
+      animation: recBlink 1.2s infinite ease-in-out;
+    }
+
+    @keyframes recBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    /* Screen Layers */
+    .screen-layer {
+      position: absolute;
+      inset: 0;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* iMessage Bubbles */
+    .imessage-in {
+      background: #262629;
+      color: #f5f5f7;
+      border-radius: 18px 18px 18px 5px;
+    }
+
+    .imessage-out {
+      background: #0a84ff;
+      color: #ffffff;
+      border-radius: 18px 18px 5px 18px;
+    }
+
+    /* iOS Drop-down Notification */
+    .ios-banner {
+      transform: translateY(-130%);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+    }
+
+    .ios-banner.visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Native TikTok / Reels POV Sticker Caption */
+    .pov-sticker {
+      background: rgba(255, 255, 255, 0.96);
+      color: #09090b;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transform: rotate(-1.2deg);
+    }
+
+    /* Simulated Thumb Tap Indicator */
+    .touch-cursor {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.32);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.6);
+      pointer-events: none;
+      z-index: 55;
+      transform: translate(-50%, -50%) scale(0.6);
+      opacity: 0;
+      transition: top 0.35s cubic-bezier(0.22, 1, 0.36, 1), left 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.18s ease;
+    }
+
+    .touch-cursor.active {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .touch-cursor.tapping {
+      transform: translate(-50%, -50%) scale(0.76);
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    /* iOS Share Sheet Drawer */
+    .share-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #1c1c1e;
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.75);
+      transform: translateY(105%);
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 40;
+    }
+
+    .share-sheet.open {
+      transform: translateY(0);
+    }
+
+    /* LinkSniff App Sheet Slide-In */
+    .linksniff-sheet {
+      position: absolute;
+      inset: 0;
+      background: #090b10;
+      transform: translateY(100%);
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 45;
+    }
+
+    .linksniff-sheet.open {
+      transform: translateY(0);
+    }
+
+    /* Laser scan line */
+    .scan-laser {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background: var(--accent);
+      box-shadow: 0 0 12px 2px var(--accent-glow);
+    }
+
+    /* Verdict card glow */
+    @keyframes verdictPulse {
+      0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+
+    .verdict-box {
+      border: 1.5px solid var(--accent);
+      animation: verdictPulse 1.7s infinite ease-in-out;
+    }
+
+    /* Scrubber */
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 0 10px var(--accent-glow);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-8">
+  <div class="w-full max-w-5xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-8 lg:gap-12">
+
+    <!-- LEFT: 9:16 Authentic iPhone Screen Recording Frame -->
+    <div class="flex flex-col items-center w-full lg:w-auto">
+      <div class="phone-frame" id="phoneFrame">
+        <div class="ios-wallpaper"></div>
+
+        <!-- iOS Status Bar & Dynamic Island -->
+        <div class="absolute top-2.5 left-6 right-5 flex items-center justify-between z-50 text-[11px] font-semibold text-white">
+          <span id="iosClock">2:14</span>
+          <div class="flex items-center gap-1.5">
+            <!-- 5G + Signal + Battery -->
+            <span class="text-[9px] font-bold tracking-tight">5G</span>
+            <div class="w-5 h-2.5 rounded-[3px] border border-white/70 p-[1px] flex items-center">
+              <div class="w-3.5 h-full bg-white rounded-[1.5px]"></div>
+            </div>
+          </div>
+        </div>
+        <div class="dynamic-island">
+          <div class="rec-dot" title="Screen Recording Active"></div>
+        </div>
+
+        <!-- Simulated Finger Tap Indicator -->
+        <div class="touch-cursor" id="touchCursor" style="top: 52%; left: 50%;"></div>
+
+        <!-- LAYER 1: Authentic iMessage Conversation Thread (Scenes 1 & 2) -->
+        <div class="screen-layer flex flex-col pt-11 pb-6 px-3" id="imessageLayer">
+          <!-- iOS Messages Header -->
+          <div class="flex items-center justify-between px-2 py-2 bg-zinc-900/80 backdrop-blur-xl rounded-2xl border border-white/10 mb-2.5">
+            <div class="flex items-center gap-1 text-[#0a84ff] text-xs font-medium">
+              <span>‹</span>
+              <span class="bg-[#0a84ff] text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full">3</span>
+            </div>
+            <div class="flex flex-col items-center">
+              <div id="threadAvatar" class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-600 to-zinc-800 flex items-center justify-center text-[11px] font-bold text-white border border-white/15">
+                JB
+              </div>
+              <span id="threadContact" class="text-[10px] font-semibold text-white mt-0.5">JB Hi-Fi</span>
+            </div>
+            <div class="w-7 text-right text-[10px] text-zinc-400">SMS</div>
+          </div>
+
+          <!-- Native TikTok POV Sticker at Top -->
+          <div class="flex justify-center mb-2.5 z-20">
+            <div id="povSticker" class="pov-sticker px-3 py-1.5 rounded-xl text-[11px] font-extrabold leading-tight text-center max-w-[94%]">
+              POV: You shopped at JB Hi-Fi before the breach 😬
+            </div>
+          </div>
+
+          <!-- Authentic Message History -->
+          <div class="flex-1 flex flex-col justify-start space-y-2 overflow-hidden px-0.5" id="chatThread">
+            <!-- Populated dynamically per scenario -->
+          </div>
+
+          <!-- Drop-down iOS Push Notification Banner (Slides in at 0.4s) -->
+          <div id="iosBanner" class="ios-banner absolute top-11 left-2.5 right-2.5 z-30 bg-zinc-900/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-2xl">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-1.5">
+                <div class="w-4 h-4 rounded bg-emerald-500 flex items-center justify-center text-[9px] text-white font-bold">💬</div>
+                <span class="text-[10px] font-bold uppercase tracking-wide text-zinc-300">MESSAGES</span>
+              </div>
+              <span class="text-[9px] text-zinc-400">now</span>
+            </div>
+            <div id="bannerTitle" class="text-[11px] font-bold text-white">JB Hi-Fi Delivery</div>
+            <div id="bannerBody" class="text-[11px] text-zinc-200 leading-snug line-clamp-2">
+              Hi Sarah, your Sony WH-1000XM5 order #JB88412 has a $3.40 courier hold...
+            </div>
+          </div>
+
+          <!-- Bottom iMessage Input Bar -->
+          <div class="mt-auto pt-2 flex items-center gap-2 opacity-80">
+            <div class="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400 text-sm">+</div>
+            <div class="flex-1 h-7 rounded-full bg-zinc-900/90 border border-white/15 px-3 flex items-center text-[10px] text-zinc-500">
+              Text Message • SMS
+            </div>
+          </div>
+        </div>
+
+        <!-- LAYER 2: Native iOS Share Sheet Drawer (Scene 2: 3.5s - 6.5s) -->
+        <div class="share-sheet p-3.5 pb-6" id="shareSheet">
+          <div class="w-9 h-1 bg-zinc-600 rounded-full mx-auto mb-3"></div>
+          <!-- Shared URL Preview Card -->
+          <div class="flex items-center gap-2.5 bg-zinc-800/90 rounded-2xl p-2.5 border border-white/10 mb-3.5">
+            <div class="w-9 h-9 rounded-xl bg-zinc-700 flex items-center justify-center text-base shrink-0">🔗</div>
+            <div class="min-w-0 flex-1">
+              <div id="shareUrlTitle" class="text-[11px] font-bold text-white truncate">jb-redelivery-au.vip</div>
+              <div class="text-[9px] text-zinc-400 truncate">Safari • Unverified Link</div>
+            </div>
+            <span class="text-zinc-400 text-xs px-1">✕</span>
+          </div>
+
+          <!-- AirDrop & Contacts Row -->
+          <div class="grid grid-cols-4 gap-2 mb-3.5 text-center">
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 text-sm">◎</div>
+              <span class="text-[9px] text-zinc-300">AirDrop</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-full bg-zinc-700 flex items-center justify-center text-[11px] font-bold text-white">Mum</div>
+              <span class="text-[9px] text-zinc-300">Mum</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-full bg-zinc-700 flex items-center justify-center text-[11px] font-bold text-white">LC</div>
+              <span class="text-[9px] text-zinc-300">Liam</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-full bg-zinc-700 flex items-center justify-center text-[11px] font-bold text-white">CH</div>
+              <span class="text-[9px] text-zinc-300">Chloe</span>
+            </div>
+          </div>
+
+          <!-- App Row with Highlighted LinkSniff "Sniff" Icon -->
+          <div class="grid grid-cols-4 gap-2 mb-3.5 text-center">
+            <!-- Pinned LinkSniff Action -->
+            <div id="sniffAppTarget" class="flex flex-col items-center gap-1 relative">
+              <div class="w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shadow-lg transition-transform duration-200" id="sniffIconBox" style="background: var(--accent);">
+                <img
+                  src="../assets/icon/linksniff_icon.png"
+                  alt="LinkSniff"
+                  class="w-full h-full object-cover"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                />
+                <svg class="w-6 h-6 text-white hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z"/>
+                  <circle cx="11" cy="11" r="2.2"/>
+                  <path stroke-linecap="round" d="M13 13l2.2 2.2"/>
+                </svg>
+              </div>
+              <span class="text-[9px] font-extrabold text-white">Sniff</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-500 flex items-center justify-center text-white text-base">💬</div>
+              <span class="text-[9px] text-zinc-300">Messages</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-2xl bg-blue-500 flex items-center justify-center text-white text-base">🧭</div>
+              <span class="text-[9px] text-zinc-300">Safari</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-11 h-11 rounded-2xl bg-amber-400 flex items-center justify-center text-zinc-900 text-base">📝</div>
+              <span class="text-[9px] text-zinc-300">Notes</span>
+            </div>
+          </div>
+
+          <!-- iOS Copy Action -->
+          <div class="bg-zinc-800/80 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] text-zinc-200">
+            <span>Copy Link</span>
+            <span class="text-zinc-400">❐</span>
+          </div>
+        </div>
+
+        <!-- LAYER 3: LinkSniff App Scan & Verdict Sheet (Scenes 3 & 4) -->
+        <div class="linksniff-sheet flex flex-col pt-11 px-4 pb-6" id="linksniffSheet">
+          <!-- Sheet Top Handle -->
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-lg overflow-hidden flex items-center justify-center" style="background: var(--accent);">
+                <img
+                  src="../assets/icon/linksniff_icon.png"
+                  alt="LinkSniff"
+                  class="w-full h-full object-cover"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                />
+                <svg class="w-3.5 h-3.5 text-white hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z"/>
+                </svg>
+              </div>
+              <span class="text-xs font-extrabold tracking-tight text-white">LinkSniff</span>
+            </div>
+            <span id="variationBadge" class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">
+              VAR-4821
+            </span>
+          </div>
+
+          <!-- Scanning Sub-state (6.5s - 7.6s) -->
+          <div id="scanningState" class="relative my-auto bg-zinc-900/95 rounded-3xl p-4 border border-white/10 overflow-hidden">
+            <div class="scan-laser" id="scanLaser" style="top: 15%;"></div>
+            <div class="text-xs font-bold text-white mb-1">Sniffy is checking the link...</div>
+            <div id="scanningUrl" class="text-[10px] font-mono text-zinc-400 truncate mb-3">jb-redelivery-au.vip</div>
+            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div id="scanBar" class="h-full rounded-full" style="width: 35%; background: var(--accent);"></div>
+            </div>
+          </div>
+
+          <!-- High-Contrast DANGER Verdict Card (7.6s - 10.0s) -->
+          <div id="verdictState" class="hidden my-auto flex-col">
+            <div class="verdict-box bg-zinc-950 rounded-3xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider text-white" style="background: var(--accent);">
+                  🚨 SCAM DETECTED
+                </span>
+                <span class="text-[10px] font-mono text-zinc-400">0.8s scan</span>
+              </div>
+
+              <h2 class="text-3xl font-black tracking-tight text-white mb-1">DANGER</h2>
+              <div id="verdictDomain" class="font-mono text-[10px] text-zinc-300 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1 mb-3 truncate">
+                jb-redelivery-au.vip
+              </div>
+
+              <!-- Plain-English Bullet Reasons -->
+              <div class="bg-white/[0.04] rounded-2xl p-3 border border-white/10 space-y-2 text-[11px] text-zinc-100">
+                <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-400">Why Sniffy blocked this:</div>
+                <ul id="verdictBullets" class="space-y-1.5 font-medium leading-snug">
+                  <!-- Populated per scenario -->
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Punchy Scene 4 Outro Overlay (10.0s - 12.5s) -->
+          <div id="outroOverlay" class="hidden my-auto flex-col items-center text-center px-2">
+            <div class="w-16 h-16 rounded-3xl overflow-hidden flex items-center justify-center mb-4 shadow-2xl" style="background: var(--accent);">
+              <img
+                src="../assets/icon/linksniff_icon.png"
+                alt="LinkSniff"
+                class="w-full h-full object-cover"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+              />
+              <svg class="w-9 h-9 text-white hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-black text-white tracking-tight leading-tight mb-2">
+              Don’t tap. Just Sniff.
+            </h2>
+            <p class="text-xs text-zinc-300 mb-5 max-w-[235px]">
+              Pin LinkSniff to your iPhone Share Sheet and check any sus text in 1 second.
+            </p>
+            <div class="px-4 py-2 rounded-full bg-white text-zinc-950 text-xs font-extrabold shadow-xl">
+              LinkSniff • Free on iOS App Store
+            </div>
+          </div>
+        </div>
+
+        <!-- TikTok / Reels Burned-In Subtitles -->
+        <div class="absolute bottom-9 left-3 right-3 z-50 flex justify-center pointer-events-none">
+          <div id="captionPill" class="bg-black/75 backdrop-blur-md text-white font-extrabold text-[11.5px] leading-snug text-center px-3 py-1.5 rounded-xl border border-white/10 shadow-lg max-w-[94%]">
+            Scammers used the Yotpo breach to text Sarah her exact JB Hi-Fi headphones order.
+          </div>
+        </div>
+
+        <!-- Home Indicator & Video Timeline -->
+        <div class="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-28 h-1 bg-white/70 rounded-full z-50"></div>
+        <div class="absolute bottom-0 left-0 right-0 h-1 bg-white/15 z-50">
+          <div id="innerProgress" class="h-full" style="width: 0%; background: var(--accent);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Studio Controls -->
+    <div class="w-full max-w-md bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <h1 class="text-lg font-black tracking-tight text-white">LinkSniff iPhone POV Studio</h1>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            12.5s Screen Rec
+          </span>
+        </div>
+        <p class="text-xs text-slate-400">
+          Designed to look like an authentic Aussie iPhone screen recording—real iMessage threads, Mum texts, and Share Sheet taps instead of slide graphics.
+        </p>
+      </div>
+
+      <!-- 4 Personal Australian Scenarios -->
+      <div class="space-y-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+          1. Pick Relatable Australian POV Scenario
+        </div>
+        <div id="hookButtons" class="grid grid-cols-1 gap-2"></div>
+      </div>
+
+      <!-- Scrubber & Step Controls -->
+      <div class="space-y-2.5 bg-slate-950/70 rounded-2xl p-3.5 border border-white/5">
+        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+          <span id="sceneIndicator" class="text-white font-semibold font-sans">Scene 1 • iMessage &amp; Push Alert</span>
+          <span id="timeLabel">0.0s / 12.5s</span>
+        </div>
+        <input id="scrubber" type="range" min="0" max="12.5" step="0.05" value="0" class="scrubber" />
+        <div class="flex items-center justify-between gap-1.5 pt-1">
+          <button type="button" data-jump="0.5" class="jump-btn flex-1 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-slate-300">1. SMS</button>
+          <button type="button" data-jump="4.2" class="jump-btn flex-1 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-slate-300">2. Share</button>
+          <button type="button" data-jump="8.0" class="jump-btn flex-1 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-slate-300">3. Verdict</button>
+          <button type="button" data-jump="10.5" class="jump-btn flex-1 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-slate-300">4. CTA</button>
+        </div>
+      </div>
+
+      <!-- Play / Replay / Speed -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <button id="playPauseBtn" class="col-span-2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-extrabold text-white transition active:scale-95 shadow-lg" style="background: var(--accent);">
+          <span id="playIcon">▶</span>
+          <span id="playLabel">Play Screen Rec</span>
+        </button>
+        <button id="replayBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl text-xs font-bold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-white/10 transition active:scale-95">
+          ↻ Replay
+        </button>
+      </div>
+
+      <!-- Speed & Voiceover Row -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="speedBtn" type="button" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-slate-200 hover:bg-slate-800/70">
+          <span>Playback Speed</span>
+          <span id="speedBadge" class="font-mono text-emerald-400">1.0x</span>
+        </button>
+
+        <button id="ttsToggle" type="button" aria-pressed="false" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-semibold text-slate-200 hover:bg-slate-800/70">
+          <span>Aussie TTS</span>
+          <span id="ttsStatus" class="font-mono text-slate-400">OFF</span>
+        </button>
+      </div>
+
+      <!-- Programmatic Variation Randomizer -->
+      <div class="bg-slate-950/60 rounded-2xl p-3.5 border border-white/5 space-y-2">
+        <button id="randomizeBtn" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-slate-800 to-slate-700 hover:from-slate-700 hover:to-slate-600 border border-white/15 transition active:scale-95">
+          <span>🎲 Randomize Personal Variation</span>
+        </button>
+        <div class="text-[11px] text-slate-400 leading-relaxed">
+          Swaps recipient (<span id="metaName" class="text-slate-200 font-semibold">Sarah</span>), item/order (<span id="metaItem" class="text-slate-200 font-semibold">Sony WH-1000XM5</span>), domain (<span id="metaDomain" class="font-mono text-slate-200">jb-redelivery-au.vip</span>), and wallpaper hue so 100+ uploads look organic.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIOS = [
+      {
+        label: "1. Woolworths Rewards (Mum Text)",
+        contact: "Mum ❤️",
+        avatar: "M",
+        pov: "Mum almost tapped this 5 mins ago 🚨",
+        accent: "#16A34A",
+        names: ["Mum", "Dad", "Nan", "Nanna"],
+        items: ["18,450 Everyday Rewards pts ($90)", "24,000 Woolies points ($120)", "14,200 Rewards pts ($70)", "31,000 Everyday Rewards pts ($155)"],
+        domains: ["edr-points-au.click", "woolies-claim.vip", "everyday-verify.top", "mywoolworths-au.info"],
+        buildMessages: (name, item, domain) => [
+          { type: "in", time: "2:11 PM", text: `Hey love, I just got this text from Woolworths saying my ${item} expire tonight?? Should I click it?` },
+          { type: "in", time: "2:12 PM", text: `FWD: Everyday Rewards: Your ${item} expire at midnight. Verify account to keep: `, url: domain, highlight: true },
+          { type: "out", time: "2:12 PM", text: "NO mum wait!! Let me sniff it first" }
+        ],
+        bannerTitle: "Mum ❤️",
+        bannerText: (name, item) => `FWD: Everyday Rewards: Your ${item} expire at midnight...`,
+        bullets: (domain) => [
+          `• <span class="font-mono text-red-400">${domain}</span> is NOT affiliated with Woolworths`,
+          `• Exploits panic from the 14M Everyday Rewards breach`,
+          `• Built to steal your Woolworths login & linked card`
+        ],
+        captions: {
+          s1: "Mum texted me asking if her Everyday Rewards warning was real.",
+          s2: "I shared the link straight to LinkSniff from our chat.",
+          s3: "DANGER: Fake .click domain trying to steal her Woolies login.",
+          s4: "Put LinkSniff on your parents' iPhones. Don't tap. Just Sniff."
+        },
+        voiceover: () => "My mum literally texted me five minutes ago asking if she should click this Everyday Rewards warning before her points expired. I held the link, tapped Share, and hit Sniff. Caught in under a second—fake dot-click domain trying to steal her login."
+      },
+      {
+        label: "2. Bunnings Order Hold (Click & Collect)",
+        contact: "Bunnings",
+        avatar: "BW",
+        pov: "POV: You ordered from Bunnings this weekend 😬",
+        accent: "#0D5C63",
+        names: ["Dave", "Sarah", "Matt", "Tahlia"],
+        items: ["Ryobi 18V Drill Kit (#BW6412)", "Kärcher K4 Washer (#BW8820)", "Weber Baby Q (#BW3109)", "Ozito Garden Blower (#BW5504)"],
+        domains: ["bunnings-parcel.vip", "bw-collect-au.click", "bunnings-fee.top", "track-bunnings.help"],
+        buildMessages: (name, item, domain) => [
+          { type: "in", time: "Yesterday 11:20 AM", text: `Bunnings: Thanks ${name}! Your order for ${item} is being prepped for Click & Collect.` },
+          { type: "in", time: "Today 2:13 PM", text: `Bunnings Alert: Hi ${name}, ${item} has a $2.95 delivery hold. Confirm address today: `, url: domain, highlight: true }
+        ],
+        bannerTitle: "Bunnings Warehouse",
+        bannerText: (name, item) => `Hi ${name}, ${item} has a $2.95 delivery hold. Confirm today...`,
+        bullets: (domain) => [
+          `• Fake lookalike <span class="font-mono text-red-400">${domain}</span> (registered 2 days ago)`,
+          `• Not linked to bunnings.com.au`,
+          `• Redirects to a credit card phishing form`
+        ],
+        captions: {
+          s1: "Fake Bunnings texts catch heaps of Aussies on weekends.",
+          s2: "Don't tap it—hit Share and tap Sniff straight from iMessage.",
+          s3: "DANGER: 2-day-old lookalike domain trying to grab your card.",
+          s4: "Don't tap. Just Sniff. Free on iOS."
+        },
+        voiceover: () => "Getting a Bunnings text about a two-dollar-ninety-five delivery hold? Almost everyone shops there, so scammers bank on you tapping without thinking. Hold the link, hit Share, and tap Sniff. Domain registered two days ago—instant scam catch."
+      },
+      {
+        label: "3. JB Hi-Fi Order Trap (Yotpo Breach)",
+        contact: "JB Hi-Fi",
+        avatar: "JB",
+        pov: "POV: You shopped at JB Hi-Fi before the breach 😬",
+        accent: "#EF4444",
+        names: ["Sarah", "Lachlan", "Tahlia", "Callum"],
+        items: ["Sony WH-1000XM5 (#JB88412)", "Nintendo Switch OLED (#JB41902)", "Dyson V15 Detect (#JB90314)", "AirPods Pro 2 (#JB77210)"],
+        domains: ["jb-redelivery-au.vip", "jbhifi-parcel.help", "track-jbhifi.click", "jb-courier-fee.top"],
+        buildMessages: (name, item, domain) => [
+          { type: "in", time: "Yesterday 4:12 PM", text: `JB Hi-Fi: Thanks ${name}! Your order for ${item} has been packed at our Perth warehouse.` },
+          { type: "in", time: "Today 2:13 PM", text: `JB Hi-Fi Alert: Hi ${name}, your ${item} has a $3.40 rural/metro courier hold. Release today: `, url: domain, highlight: true }
+        ],
+        bannerTitle: "JB Hi-Fi Delivery",
+        bannerText: (name, item) => `Hi ${name}, your ${item} has a $3.40 courier hold. Release today...`,
+        bullets: (domain) => [
+          `• Domain <span class="font-mono text-red-400">${domain}</span> registered 3 days ago`,
+          `• Uses stolen order data from the Yotpo retail breach`,
+          `• Redirects straight to a credit card harvester`
+        ],
+        captions: {
+          s1: "Scammers used the Yotpo breach to text your exact JB Hi-Fi order.",
+          s2: "Don't tap it—hit Share and tap Sniff straight from iMessage.",
+          s3: "DANGER: Fake domain registered 3 days ago using leaked order data.",
+          s4: "Don't tap. Just Sniff. Free on iOS."
+        },
+        voiceover: () => "Imagine getting a text from JB Hi-Fi mentioning the exact headphones you just ordered. Because of the Yotpo breach, scammers have that data. Instead of tapping, hold the link, hit Share, and tap Sniff. Boom—domain registered three days ago, total scam."
+      },
+      {
+        label: "4. IKEA Delivery Reschedule",
+        contact: "IKEA",
+        avatar: "IK",
+        pov: "Almost paid a fake IKEA redelivery fee 💀",
+        accent: "#0058A3",
+        names: ["Chloe", "Liam", "Bec", "Jordan"],
+        items: ["KALLAX Shelf Unit (#IK4921)", "BILLY Bookcase (#IK7710)", "MALM 6-Drawer Dresser (#IK3308)", "POÄNG Armchair (#IK8405)"],
+        domains: ["ikea-redelivery-au.vip", "ikea-parcel.click", "au-ikea-track.top", "ikea-courier.help"],
+        buildMessages: (name, item, domain) => [
+          { type: "in", time: "Yesterday 3:05 PM", text: `IKEA Australia: Hi ${name}, your delivery for ${item} is scheduled for tomorrow.` },
+          { type: "in", time: "Today 2:14 PM", text: `IKEA Alert: Missed delivery slot for ${item}. Pay $4.20 re-booking fee to keep slot: `, url: domain, highlight: true }
+        ],
+        bannerTitle: "IKEA Australia",
+        bannerText: (name, item) => `Missed delivery slot for ${item}. Pay $4.20 re-booking fee...`,
+        bullets: (domain) => [
+          `• <span class="font-mono text-red-400">${domain}</span> is NOT ikea.com/au`,
+          `• Hidden redirect to a card-skimming checkout`,
+          `• Flagged on global phishing threat feeds`
+        ],
+        captions: {
+          s1: "IKEA flat-pack delivery scam texts are everywhere right now.",
+          s2: "Never pay a redelivery fee from an SMS—Sniff it first.",
+          s3: "DANGER: Fake IKEA domain flagged on phishing threat feeds.",
+          s4: "Don't tap. Just Sniff. Pin it to your Share Sheet."
+        },
+        voiceover: () => "If you've ever ordered flat-pack furniture, you know how believable an IKEA redelivery text looks. Before you pay a fake four-dollar-twenty rebooking fee, share the link to Sniffy. Caught immediately—not ikea.com, straight to a card skimmer."
+      }
+    ];
+
+    const WALLPAPERS = [
+      ["#0b1120", "#1e1b4b"],
+      ["#090d16", "#271024"],
+      ["#071318", "#0f292e"],
+      ["#120c18", "#2a1428"],
+      ["#0a0f1a", "#172554"]
+    ];
+
+    const DURATION = 12.5;
+    let currentTime = 0;
+    let isPlaying = false;
+    let playbackSpeed = 1.0;
+    let lastTimestamp = null;
+    let rafId = null;
+
+    let activeIdx = 0;
+    let varOffset = 0;
+    let ttsEnabled = false;
+    let ttsSpoken = false;
+
+    // DOM refs
+    const root = document.documentElement;
+    const hookButtons = document.getElementById("hookButtons");
+    const chatThread = document.getElementById("chatThread");
+    const iosBanner = document.getElementById("iosBanner");
+    const shareSheet = document.getElementById("shareSheet");
+    const linksniffSheet = document.getElementById("linksniffSheet");
+    const touchCursor = document.getElementById("touchCursor");
+    const sniffIconBox = document.getElementById("sniffIconBox");
+
+    const scanningState = document.getElementById("scanningState");
+    const verdictState = document.getElementById("verdictState");
+    const outroOverlay = document.getElementById("outroOverlay");
+    const scanLaser = document.getElementById("scanLaser");
+    const scanBar = document.getElementById("scanBar");
+
+    const captionPill = document.getElementById("captionPill");
+    const sceneIndicator = document.getElementById("sceneIndicator");
+    const timeLabel = document.getElementById("timeLabel");
+    const innerProgress = document.getElementById("innerProgress");
+    const scrubber = document.getElementById("scrubber");
+
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const playIcon = document.getElementById("playIcon");
+    const playLabel = document.getElementById("playLabel");
+    const replayBtn = document.getElementById("replayBtn");
+    const speedBtn = document.getElementById("speedBtn");
+    const speedBadge = document.getElementById("speedBadge");
+    const ttsToggle = document.getElementById("ttsToggle");
+    const ttsStatus = document.getElementById("ttsStatus");
+    const randomizeBtn = document.getElementById("randomizeBtn");
+
+    function hexToRgba(hex, alpha) {
+      const c = hex.replace("#", "");
+      return `rgba(${parseInt(c.slice(0, 2), 16)}, ${parseInt(c.slice(2, 4), 16)}, ${parseInt(c.slice(4, 6), 16)}, ${alpha})`;
+    }
+
+    function getCurrentVariantData() {
+      const s = SCENARIOS[activeIdx];
+      const name = s.names[varOffset % s.names.length];
+      const item = s.items[varOffset % s.items.length];
+      const domain = s.domains[varOffset % s.domains.length];
+      return { s, name, item, domain };
+    }
+
+    function renderScenarioButtons() {
+      hookButtons.innerHTML = "";
+      SCENARIOS.forEach((sc, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const active = i === activeIdx;
+        btn.className = `w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition flex items-center justify-between gap-2 ${
+          active
+            ? "bg-white/10 border-white/30 text-white shadow-md"
+            : "bg-slate-950/60 border-white/5 text-slate-400 hover:text-white hover:bg-white/5"
+        }`;
+        btn.innerHTML = `
+          <span class="truncate">${sc.label}</span>
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: ${sc.accent};"></span>
+        `;
+        btn.addEventListener("click", () => {
+          activeIdx = i;
+          currentTime = 0;
+          ttsSpoken = false;
+          stopSpeech();
+          hydrateScenario();
+          if (isPlaying && ttsEnabled) speakVoiceover();
+        });
+        hookButtons.appendChild(btn);
+      });
+    }
+
+    function hydrateScenario() {
+      const { s, name, item, domain } = getCurrentVariantData();
+
+      root.style.setProperty("--accent", s.accent);
+      root.style.setProperty("--accent-soft", hexToRgba(s.accent, 0.16));
+      root.style.setProperty("--accent-glow", hexToRgba(s.accent, 0.45));
+
+      document.getElementById("threadAvatar").textContent = s.avatar;
+      document.getElementById("threadContact").textContent = s.contact;
+      document.getElementById("povSticker").textContent = s.pov;
+      document.getElementById("bannerTitle").textContent = s.bannerTitle;
+      document.getElementById("bannerBody").textContent = s.bannerText(name, item);
+
+      document.getElementById("shareUrlTitle").textContent = domain;
+      document.getElementById("scanningUrl").textContent = domain;
+      document.getElementById("verdictDomain").textContent = domain;
+      document.getElementById("verdictBullets").innerHTML = s.bullets(domain).map(b => `<li>${b}</li>`).join("");
+
+      document.getElementById("metaName").textContent = name;
+      document.getElementById("metaItem").textContent = item;
+      document.getElementById("metaDomain").textContent = domain;
+
+      // Render iMessage bubbles
+      const msgs = s.buildMessages(name, item, domain);
+      chatThread.innerHTML = "";
+      msgs.forEach((m) => {
+        const wrap = document.createElement("div");
+        wrap.className = `flex flex-col ${m.type === "out" ? "items-end" : "items-start"}`;
+        const timeEl = document.createElement("span");
+        timeEl.className = "text-[8.5px] text-zinc-400 mb-0.5 px-1";
+        timeEl.textContent = m.time;
+
+        const bubble = document.createElement("div");
+        bubble.className = `${m.type === "out" ? "imessage-out" : "imessage-in"} px-3 py-2 text-[11px] leading-snug max-w-[88%] shadow-md ${m.highlight ? "ring-1 ring-white/20" : ""}`;
+        if (m.highlight) bubble.id = "targetPhishBubble";
+
+        if (m.url) {
+          bubble.innerHTML = `${m.text}<span id="phishLinkSpan" class="underline font-semibold text-sky-400 break-all">${m.url}</span>`;
+        } else {
+          bubble.textContent = m.text;
+        }
+
+        wrap.appendChild(timeEl);
+        wrap.appendChild(bubble);
+        chatThread.appendChild(wrap);
+      });
+
+      renderScenarioButtons();
+      renderAtTime(currentTime);
+    }
+
+    function renderAtTime(t) {
+      const { s } = getCurrentVariantData();
+      const clamped = Math.max(0, Math.min(DURATION, t));
+      scrubber.value = clamped.toFixed(2);
+      innerProgress.style.width = `${(clamped / DURATION) * 100}%`;
+      timeLabel.textContent = `${clamped.toFixed(1)}s / ${DURATION.toFixed(1)}s`;
+
+      // Scene 1: 0.0 - 3.5s (iMessage + Push Banner)
+      // Scene 2: 3.5 - 6.5s (Finger tap -> iOS Share Sheet -> Tap Sniff)
+      // Scene 3: 6.5 - 10.0s (LinkSniff Scan -> DANGER Verdict)
+      // Scene 4: 10.0 - 12.5s (Don't tap. Just Sniff. End card)
+
+      if (clamped < 3.5) {
+        sceneIndicator.textContent = "Scene 1 • iMessage & Push Alert";
+        captionPill.textContent = s.captions.s1;
+
+        iosBanner.classList.toggle("visible", clamped >= 0.45 && clamped <= 3.3);
+        shareSheet.classList.remove("open");
+        linksniffSheet.classList.remove("open");
+        touchCursor.classList.remove("active", "tapping");
+        sniffIconBox.style.transform = "scale(1)";
+      } else if (clamped < 6.5) {
+        sceneIndicator.textContent = "Scene 2 • iOS Share Sheet -> Sniff";
+        captionPill.textContent = s.captions.s2;
+
+        iosBanner.classList.remove("visible");
+        linksniffSheet.classList.remove("open");
+
+        if (clamped < 4.1) {
+          shareSheet.classList.remove("open");
+          touchCursor.style.top = "56%";
+          touchCursor.style.left = "46%";
+          touchCursor.classList.add("active");
+          touchCursor.classList.toggle("tapping", clamped >= 3.7 && clamped <= 3.95);
+        } else {
+          shareSheet.classList.add("open");
+          touchCursor.style.top = "79%";
+          touchCursor.style.left = "17%";
+          touchCursor.classList.add("active");
+          const tappingSniff = clamped >= 5.7 && clamped <= 6.25;
+          touchCursor.classList.toggle("tapping", tappingSniff);
+          sniffIconBox.style.transform = tappingSniff ? "scale(0.86)" : "scale(1.06)";
+        }
+      } else if (clamped < 10.0) {
+        sceneIndicator.textContent = "Scene 3 • Sniffy Scan & DANGER";
+        captionPill.textContent = s.captions.s3;
+
+        iosBanner.classList.remove("visible");
+        touchCursor.classList.remove("active", "tapping");
+        shareSheet.classList.add("open");
+        linksniffSheet.classList.add("open");
+        outroOverlay.classList.add("hidden");
+        outroOverlay.classList.remove("flex");
+
+        if (clamped < 7.6) {
+          scanningState.classList.remove("hidden");
+          verdictState.classList.add("hidden");
+          verdictState.classList.remove("flex");
+
+          const p = (clamped - 6.5) / 1.1;
+          scanBar.style.width = `${Math.min(100, Math.round(p * 100))}%`;
+          scanLaser.style.top = `${12 + p * 76}%`;
+        } else {
+          scanningState.classList.add("hidden");
+          verdictState.classList.remove("hidden");
+          verdictState.classList.add("flex");
+        }
+      } else {
+        sceneIndicator.textContent = "Scene 4 • Don't Tap. Just Sniff.";
+        captionPill.textContent = s.captions.s4;
+
+        iosBanner.classList.remove("visible");
+        touchCursor.classList.remove("active", "tapping");
+        linksniffSheet.classList.add("open");
+        scanningState.classList.add("hidden");
+        verdictState.classList.add("hidden");
+        verdictState.classList.remove("flex");
+        outroOverlay.classList.remove("hidden");
+        outroOverlay.classList.add("flex");
+      }
+    }
+
+    function speakVoiceover() {
+      if (!ttsEnabled || !("speechSynthesis" in window)) return;
+      stopSpeech();
+      const { s, name } = getCurrentVariantData();
+      const utter = new SpeechSynthesisUtterance(s.voiceover(name));
+      const voices = window.speechSynthesis.getVoices();
+      const auVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes("en-au"));
+      if (auVoice) utter.voice = auVoice;
+      utter.rate = 1.06 * playbackSpeed;
+      window.speechSynthesis.speak(utter);
+      ttsSpoken = true;
+    }
+
+    function stopSpeech() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function tick(ts) {
+      if (!isPlaying) return;
+      if (lastTimestamp === null) lastTimestamp = ts;
+      const dt = ((ts - lastTimestamp) / 1000) * playbackSpeed;
+      lastTimestamp = ts;
+
+      currentTime += dt;
+      if (currentTime >= DURATION) {
+        currentTime = 0;
+        ttsSpoken = false;
+        if (ttsEnabled) speakVoiceover();
+      }
+      renderAtTime(currentTime);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setPlaying(state) {
+      isPlaying = state;
+      playIcon.textContent = isPlaying ? "⏸" : "▶";
+      playLabel.textContent = isPlaying ? "Pause" : "Play Screen Rec";
+
+      if (isPlaying) {
+        lastTimestamp = null;
+        if (ttsEnabled && !ttsSpoken && currentTime < 1.2) speakVoiceover();
+        rafId = requestAnimationFrame(tick);
+      } else {
+        if (rafId) cancelAnimationFrame(rafId);
+        stopSpeech();
+      }
+    }
+
+    playPauseBtn.addEventListener("click", () => setPlaying(!isPlaying));
+
+    replayBtn.addEventListener("click", () => {
+      currentTime = 0;
+      ttsSpoken = false;
+      renderAtTime(0);
+      setPlaying(true);
+      if (ttsEnabled) speakVoiceover();
+    });
+
+    scrubber.addEventListener("input", (e) => {
+      currentTime = parseFloat(e.target.value);
+      renderAtTime(currentTime);
+      if (currentTime < 0.2) ttsSpoken = false;
+    });
+
+    document.querySelectorAll(".jump-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTime = parseFloat(btn.dataset.jump);
+        renderAtTime(currentTime);
+      });
+    });
+
+    speedBtn.addEventListener("click", () => {
+      const speeds = [1.0, 1.25, 0.75];
+      playbackSpeed = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.length];
+      speedBadge.textContent = `${playbackSpeed.toFixed(2).replace(".00", ".0")}x`;
+    });
+
+    ttsToggle.addEventListener("click", () => {
+      ttsEnabled = !ttsEnabled;
+      ttsToggle.setAttribute("aria-pressed", String(ttsEnabled));
+      ttsStatus.textContent = ttsEnabled ? "ON" : "OFF";
+      ttsStatus.className = ttsEnabled ? "font-mono text-emerald-400" : "font-mono text-slate-400";
+      if (ttsEnabled && isPlaying) speakVoiceover();
+      else stopSpeech();
+    });
+
+    randomizeBtn.addEventListener("click", () => {
+      varOffset += 1;
+      const wall = WALLPAPERS[varOffset % WALLPAPERS.length];
+      root.style.setProperty("--wall-1", wall[0]);
+      root.style.setProperty("--wall-2", wall[1]);
+
+      const varId = `VAR-${Math.floor(1000 + Math.random() * 9000)}`;
+      document.getElementById("variationBadge").textContent = varId;
+
+      const mins = Math.floor(10 + Math.random() * 48);
+      document.getElementById("iosClock").textContent = `2:${mins}`;
+
+      hydrateScenario();
+    });
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+
+    // Boot
+    hydrateScenario();
+  </script>
+</body>
+</html>

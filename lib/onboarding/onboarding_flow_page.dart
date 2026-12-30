@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 enum SubscriptionPlan {
   personal,
@@ -376,7 +377,7 @@ class _MeetSniffyStep extends StatelessWidget {
               children: [
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: palette.tipBg,
                     borderRadius: BorderRadius.circular(28),
@@ -388,10 +389,10 @@ class _MeetSniffyStep extends StatelessWidget {
                         clipBehavior: Clip.none,
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(22),
+                            borderRadius: BorderRadius.circular(20),
                             child: SizedBox(
-                              width: 148,
-                              height: 148,
+                              width: 128,
+                              height: 128,
                               child: Image.asset(
                                 OnboardingFlowPage.sniffyHeroAsset,
                                 fit: BoxFit.cover,
@@ -459,9 +460,9 @@ class _MeetSniffyStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Meet Sniffy, your scam sniffer.',
+                  'Even Chrome & Safari miss brand-new text scams.',
                   style: TextStyle(
-                    fontSize: 27,
+                    fontSize: 26,
                     fontWeight: FontWeight.w700,
                     height: 1.18,
                     letterSpacing: -0.5,
@@ -470,7 +471,7 @@ class _MeetSniffyStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'With AusPost, Linkt, and bank scams flooding Australia, one wrong tap is all it takes. Ask Sniffy to sniff out any suspicious link or QR code before you open it.',
+                  'Scammers spin up fake AusPost, Linkt, and bank links faster than browser blocklists catch up. Give yourself — and your family — a calm way to check before you tap.',
                   style: TextStyle(
                     fontSize: 15.5,
                     height: 1.45,
@@ -490,7 +491,7 @@ class _MeetSniffyStep extends StatelessWidget {
             ),
             onPressed: onNext,
             child: const Text(
-              'Try a Demo Scam Scan',
+              'See What Browsers Miss',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
@@ -618,9 +619,9 @@ class _InstantDemoStep extends StatelessWidget {
             child: ListView(
               children: [
                 Text(
-                  'See Sniffy catch a scam in 1 tap.',
+                  'Watch Sniffy catch what browsers miss.',
                   style: TextStyle(
-                    fontSize: 27,
+                    fontSize: 26,
                     fontWeight: FontWeight.w700,
                     height: 1.2,
                     letterSpacing: -0.4,
@@ -629,10 +630,10 @@ class _InstantDemoStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Unlike big security apps, Sniffy never slows down your phone with a VPN or reads your private texts. Tap below to test a safe pretend AusPost scam text.',
+                  'Brand-new SMS scams often look clean to browser blocklists for hours. Tap below to watch Sniffy inspect a pretend AusPost text before you open it.',
                   style: TextStyle(
-                    fontSize: 16,
-                    height: 1.46,
+                    fontSize: 15.5,
+                    height: 1.45,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -701,8 +702,69 @@ class _InstantDemoStep extends StatelessWidget {
                       : hasScannedDemo
                           ? KeyedSubtree(
                               key: const ValueKey('instant_demo_verdict'),
-                              child: demoResultCardBuilder?.call(context) ??
-                                  _SniffyDemoVerdictCard(palette: palette),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: palette.surfaceContainer,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: colorScheme.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons.schedule_rounded,
+                                              size: 18,
+                                              color: palette.cautionFg,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                'Browser blocklists: Too new to flag yet',
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colorScheme.onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons.shield_rounded,
+                                              size: 18,
+                                              color: palette.highFg,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                'Sniffy: Caught fake AusPost before you opened it',
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: palette.highFg,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  demoResultCardBuilder?.call(context) ??
+                                      _SniffyDemoVerdictCard(palette: palette),
+                                ],
+                              ),
                             )
                           : const SizedBox.shrink(
                               key: ValueKey('instant_demo_idle'),
@@ -736,7 +798,7 @@ class _InstantDemoStep extends StatelessWidget {
               ),
               onPressed: onContinue,
               child: const Text(
-                'Put Sniffy on Duty',
+                'Protect My Family',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
@@ -751,7 +813,6 @@ class _InstantDemoStep extends StatelessWidget {
 
 class _ScanningSampleIndicator extends StatelessWidget {
   const _ScanningSampleIndicator({
-    super.key,
     required this.palette,
   });
 
@@ -806,7 +867,6 @@ class _ScanningSampleIndicator extends StatelessWidget {
 
 class _SniffyDemoVerdictCard extends StatelessWidget {
   const _SniffyDemoVerdictCard({
-    super.key,
     required this.palette,
   });
 
@@ -991,9 +1051,9 @@ class _PaywallStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Keep Sniffy ready for when you need him.',
+                  'Stop getting “Is this safe?” texts.',
                   style: TextStyle(
-                    fontSize: 26,
+                    fontSize: 25.5,
                     fontWeight: FontWeight.w700,
                     height: 1.2,
                     letterSpacing: -0.4,
@@ -1002,7 +1062,7 @@ class _PaywallStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  "You don’t buy a first-aid kit expecting an emergency—you keep it ready so one bad moment doesn't cost you. Get 5 free deep online sniffs every month and unlimited offline checks forever.",
+                  'Give Mom, Dad, and your whole family one calm button to check brand-new scams before they tap — less than A\$7 per person/year on Family.',
                   style: TextStyle(
                     fontSize: 15,
                     height: 1.42,
@@ -1164,6 +1224,53 @@ class _PaywallStep extends StatelessWidget {
                 ),
               ),
             ),
+          const SizedBox(height: 2),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            children: [
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: colorScheme.onSurfaceVariant,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => launchUrl(
+                  Uri.parse('https://linksniff.app/privacy'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text(
+                  'Privacy Policy',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+              ),
+              Text(
+                '·',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: colorScheme.onSurfaceVariant,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => launchUrl(
+                  Uri.parse('https://linksniff.app/terms'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text(
+                  'Terms of Use',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

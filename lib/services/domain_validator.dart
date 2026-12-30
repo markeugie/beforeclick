@@ -6,6 +6,12 @@ import 'package:http/http.dart' as http;
 
 import '../config/local_secrets.dart';
 
+void _debugLog(String message) {
+  if (kDebugMode) {
+    debugPrint(message);
+  }
+}
+
 enum RiskLevel { safe, caution, high }
 
 class DomainValidationResult {
@@ -26,6 +32,7 @@ class DomainValidationResult {
     this.cleanedUrl,
     this.registrableDomain,
     this.structureIssuesFound = false,
+    this.webRiskFlagged = false,
   });
 
   final String originalUrl;
@@ -44,6 +51,7 @@ class DomainValidationResult {
   final String? cleanedUrl;
   final String? registrableDomain;
   final bool structureIssuesFound;
+  final bool webRiskFlagged;
 
   bool get isSafe => riskLevel == RiskLevel.safe;
 
@@ -67,6 +75,7 @@ class DomainValidationResult {
       cleanedUrl: cleanedUrl,
       registrableDomain: registrableDomain,
       structureIssuesFound: structureIssuesFound,
+      webRiskFlagged: webRiskFlagged,
     );
   }
 }
@@ -94,6 +103,10 @@ class DomainValidator {
     static const _urlhausProxyUrl = String.fromEnvironment(
     'URLHAUS_PROXY_URL',
     defaultValue: 'https://linksniff-api.markeugienoleal.workers.dev/urlhaus',
+  );
+  static const _expandProxyUrl = String.fromEnvironment(
+    'EXPAND_PROXY_URL',
+    defaultValue: 'https://linksniff-monitor.markeugienoleal.workers.dev/expand',
   );
 
 
@@ -262,6 +275,71 @@ class DomainValidator {
     );
   }
 
+  static const _knownShortenerHosts = {
+    'bit.ly',
+    'tinyurl.com',
+    't.co',
+    'rb.gy',
+    'is.gd',
+    'v.gd',
+    'cutt.ly',
+    'goo.gl',
+    'ow.ly',
+    'shorturl.at',
+    'buff.ly',
+    'rebrand.ly',
+    'tiny.cc',
+    't.ly',
+    'lnkd.in',
+    'trib.al',
+  };
+
+  Future<
+      ({
+        Uri finalUri,
+        List<String> redirectChain,
+        String? nonWebWarning,
+        bool blockedPrivateTarget,
+      })?> _expandShortenerViaProxy(Uri initialUri) async {
+    final proxyUrl = _expandProxyUrl.trim();
+    if (proxyUrl.isEmpty) return null;
+    try {
+      final response = await http
+          .post(
+            Uri.parse(proxyUrl),
+            headers: const {
+              'Content-Type': 'application/json',
+              'User-Agent': 'LinkSniff-App/1.0',
+            },
+            body: jsonEncode({'url': initialUri.toString()}),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      if (body is! Map<String, dynamic>) return null;
+      final finalStr = body['finalUrl']?.toString() ?? initialUri.toString();
+      final finalUri = Uri.tryParse(finalStr) ?? initialUri;
+      final rawChain = body['redirectChain'];
+      final chain = rawChain is List
+          ? rawChain.map((e) => e.toString()).toList()
+          : <String>[initialUri.toString()];
+      return (
+        finalUri: finalUri,
+        redirectChain: chain.isEmpty ? [initialUri.toString()] : chain,
+        nonWebWarning: body['nonWebWarning']?.toString(),
+        blockedPrivateTarget: body['blockedPrivateTarget'] == true,
+      );
+    } catch (e) {
+      _debugLog('[ExpandProxy] error=$e');
+      return null;
+    }
+  }
+
+  bool _isKnownShortenerHost(String host) {
+    final normalized = host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+    return _knownShortenerHosts.contains(normalized);
+  }
+
   Future<DomainValidationResult> validate(
     String rawInput, {
     bool checkOnline = false,
@@ -277,107 +355,49 @@ class DomainValidator {
       return validateLocal(trimmed);
     }
 
+    // Run local heuristics before opening any direct socket to the target host.
+    final localPrecheck = _evaluateUri(
+      originalUrl: extracted,
+      finalUri: parsed,
+      redirectChain: [parsed.toString()],
+      networkError: null,
+    );
+    final isHighRiskLocal = localPrecheck.riskLevel == RiskLevel.high;
+    final shouldProbeRedirects =
+        !isHighRiskLocal && _isKnownShortenerHost(parsed.host);
+
     var currentUri = parsed;
     final redirectChain = <String>[currentUri.toString()];
-    final seenUrls = <String>{currentUri.toString()};
     String? nonWebWarning;
     String? networkError;
     String? hopCertificateWarning;
     bool? hopCertificateValid;
-    var blockedPrivateTarget = false;
+    var blockedPrivateTarget = await _isPrivateOrLocalTarget(currentUri.host);
 
-    final stopwatch = Stopwatch()..start();
-    const totalBudget = Duration(seconds: 4);
-    const hopTimeout = Duration(seconds: 2);
-
-    final client = http.Client();
-    try {
-      for (var i = 0; i < 5; i++) {
-        if (await _isPrivateOrLocalTarget(currentUri.host)) {
-          blockedPrivateTarget = true;
-          break;
-        }
-
-        final remaining = totalBudget - stopwatch.elapsed;
-        if (remaining <= Duration.zero) {
-          networkError = 'Timed out while checking redirects.';
-          break;
-        }
-        final timeout = remaining < hopTimeout ? remaining : hopTimeout;
-
-        final request = http.Request('HEAD', currentUri)
-          ..followRedirects = false;
-        var streamed = await client.send(request).timeout(timeout);
-
-        if (streamed.statusCode == 405 || streamed.statusCode == 501) {
-          await _discardStream(streamed);
-          final getRemaining = totalBudget - stopwatch.elapsed;
-          if (getRemaining <= Duration.zero) {
-            networkError = 'Timed out while checking redirects.';
-            break;
-          }
-          final getRequest = http.Request('GET', currentUri)
-            ..followRedirects = false;
-          streamed = await client.send(getRequest).timeout(
-                getRemaining < hopTimeout ? getRemaining : hopTimeout,
-              );
-        }
-
-        final location = streamed.headers['location'];
-        final status = streamed.statusCode;
-        await _discardStream(streamed);
-
-        if (status >= 300 &&
-            status < 400 &&
-            location != null &&
-            location.isNotEmpty) {
-          final nextUri = currentUri.resolve(location);
-          if (nextUri.scheme != 'http' && nextUri.scheme != 'https') {
-            nonWebWarning = 'Redirects to non-web scheme: ${nextUri.scheme}';
-            break;
-          }
-          if (await _isPrivateOrLocalTarget(nextUri.host)) {
-            currentUri = nextUri;
-            redirectChain.add(currentUri.toString());
-            blockedPrivateTarget = true;
-            break;
-          }
-          final nextUrlStr = nextUri.toString();
-          if (seenUrls.contains(nextUrlStr)) {
-            nonWebWarning = 'Detected a redirect loop on ${nextUri.host}.';
-            break;
-          }
-          seenUrls.add(nextUrlStr);
-          currentUri = nextUri;
-          redirectChain.add(nextUrlStr);
-        } else {
-          break;
-        }
+    if (shouldProbeRedirects && !blockedPrivateTarget) {
+      // Expand known shorteners remotely via Cloudflare Worker so the user's
+      // phone IP is never exposed to the destination or attacker server.
+      final proxyExpanded = await _expandShortenerViaProxy(currentUri);
+      if (proxyExpanded != null) {
+        currentUri = proxyExpanded.finalUri;
+        redirectChain
+          ..clear()
+          ..addAll(proxyExpanded.redirectChain);
+        nonWebWarning = proxyExpanded.nonWebWarning;
+        blockedPrivateTarget = proxyExpanded.blockedPrivateTarget;
+      } else {
+        networkError =
+            'Could not expand this shortened link safely right now. Check carefully before opening.';
       }
-    } on TimeoutException {
-      networkError =
-          'This website took too long to respond, so we could not follow any hidden redirects.';
-    } on HandshakeException {
-      hopCertificateValid = false;
-      hopCertificateWarning =
-          'Security certificate is invalid or untrusted — do not enter passwords here.';
-    } on TlsException {
-      hopCertificateValid = false;
-      hopCertificateWarning =
-          'Security certificate is invalid or untrusted — do not enter passwords here.';
-    } catch (e) {
-      debugPrint('[Validator] host unreachable: $e');
-      networkError =
-          'This website could not be reached right now — it may be offline, expired, or blocked.';
-    } finally {
-      client.close();
     }
 
     final downgradedFromHttps =
         parsed.scheme == 'https' && currentUri.scheme != 'https';
 
+    // Never open a direct TLS socket to a host already flagged high-risk locally.
     final tlsFuture = (currentUri.scheme == 'https' &&
             !blockedPrivateTarget &&
+            !isHighRiskLocal &&
             hopCertificateValid != false)
         ? _inspectTlsCertificate(
             currentUri.host,
@@ -480,7 +500,7 @@ class DomainValidator {
     try {
       final response =
           await http.get(endpoint).timeout(const Duration(seconds: 3));
-      debugPrint(
+      _debugLog(
         '[WebRisk] url=$targetUrl status=${response.statusCode} body=${response.body}',
       );
       if (response.statusCode != 200) {
@@ -515,13 +535,13 @@ class DomainValidator {
         error: null,
       );
     } on TimeoutException {
-      debugPrint('[WebRisk] url=$targetUrl error=timeout');
+      _debugLog('[WebRisk] url=$targetUrl error=timeout');
       return (
         threats: const <String>[],
         error: 'Google Web Risk took too long to respond.',
       );
     } catch (e) {
-      debugPrint('[WebRisk] url=$targetUrl error=$e');
+      _debugLog('[WebRisk] url=$targetUrl error=$e');
       return (
         threats: const <String>[],
         error: 'Could not reach Google Web Risk right now.',
@@ -598,7 +618,7 @@ class DomainValidator {
         endpoint,
         headers: const {'Accept': 'application/rdap+json, application/json'},
       ).timeout(const Duration(seconds: 3));
-      debugPrint(
+      _debugLog(
         '[RDAP] domain=$registrableDomain status=${response.statusCode}',
       );
       if (response.statusCode != 200) return null;
@@ -620,10 +640,10 @@ class DomainValidator {
       }
       return null;
     } on TimeoutException {
-      debugPrint('[RDAP] domain=$registrableDomain error=timeout');
+      _debugLog('[RDAP] domain=$registrableDomain error=timeout');
       return null;
     } catch (e) {
-      debugPrint('[RDAP] domain=$registrableDomain error=$e');
+      _debugLog('[RDAP] domain=$registrableDomain error=$e');
       return null;
     }
   }
@@ -652,7 +672,7 @@ class DomainValidator {
             body: {'url': targetUrl},
           )
           .timeout(const Duration(seconds: 3));
-      debugPrint(
+      _debugLog(
         '[URLhaus] url=$targetUrl status=${response.statusCode}',
       );
       if (response.statusCode != 200) {
@@ -679,10 +699,10 @@ class DomainValidator {
       }
       return (checked: false, threat: null);
     } on TimeoutException {
-      debugPrint('[URLhaus] url=$targetUrl error=timeout');
+      _debugLog('[URLhaus] url=$targetUrl error=timeout');
       return (checked: false, threat: null);
     } catch (e) {
-      debugPrint('[URLhaus] url=$targetUrl error=$e');
+      _debugLog('[URLhaus] url=$targetUrl error=$e');
       return (checked: false, threat: null);
     }
   }
@@ -842,15 +862,27 @@ class DomainValidator {
     'web',
     'mail',
     'id',
+    'hub',
+    'center',
+    'centre',
+    'alert',
+    'notice',
+    'info',
+    'app',
+    'check',
+    'desk',
+    'sms',
+    'express',
+    'redelivery',
+    'reschedule',
+    'package',
+    'hold',
+    'fee',
+    'tax',
   };
 
   static final _digitRegex = RegExp(r'\d');
   static final _nonAsciiRegex = RegExp(r'[^\x00-\x7F]');
-
-  Future<void> _discardStream(http.StreamedResponse response) async {
-    final sub = response.stream.listen((_) {}, onError: (_) {});
-    await sub.cancel();
-  }
 
   String _stripIpv6Brackets(String host) {
     final trimmed = host.trim().toLowerCase();
@@ -1291,6 +1323,7 @@ class DomainValidator {
       cleanedUrl: queryResult.cleanedUrl,
       registrableDomain: _extractRegistrableDomain(host),
       structureIssuesFound: structureIssuesFound,
+      webRiskFlagged: webRiskThreats.isNotEmpty,
     );
   }
 
@@ -1354,7 +1387,7 @@ Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings
           )
           .timeout(const Duration(seconds: 4));
 
-      debugPrint('[Gemini] primary status=${response.statusCode}');
+      _debugLog('[Gemini] primary status=${response.statusCode}');
 
       if (response.statusCode == 403 &&
           _geminiProxyUrl.trim().isEmpty &&
@@ -1371,7 +1404,7 @@ Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings
               body: payload,
             )
             .timeout(const Duration(seconds: 4));
-        debugPrint('[Gemini] express fallback status=${response.statusCode}');
+        _debugLog('[Gemini] express fallback status=${response.statusCode}');
       }
 
       if (response.statusCode != 200) return null;
@@ -1393,10 +1426,10 @@ Findings: ${result.warnings.isEmpty ? 'No warning signs found' : result.warnings
       final trimmed = text.trim();
       return trimmed.isEmpty ? null : trimmed;
     } on TimeoutException {
-      debugPrint('[Gemini] error=timeout');
+      _debugLog('[Gemini] error=timeout');
       return null;
     } catch (e) {
-      debugPrint('[Gemini] error=$e');
+      _debugLog('[Gemini] error=$e');
       return null;
     }
   }

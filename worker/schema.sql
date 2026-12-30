@@ -44,3 +44,49 @@ CREATE INDEX IF NOT EXISTS idx_otp_monitor
 
 CREATE INDEX IF NOT EXISTS idx_otp_expires
   ON otp_challenges (expires_at);
+
+-- Family Sharing (short 6-character invite codes, zero account required)
+CREATE TABLE IF NOT EXISTS family_groups (
+  id TEXT PRIMARY KEY,
+  owner_device_id TEXT NOT NULL UNIQUE,
+  owner_token_hash TEXT NOT NULL,
+  plan_id TEXT NOT NULL DEFAULT 'com.app.linksniff.pro.family',
+  max_members INTEGER NOT NULL DEFAULT 5 CHECK (max_members BETWEEN 2 AND 10),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS family_invites (
+  code TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  FOREIGN KEY (group_id) REFERENCES family_groups(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_family_invites_group
+  ON family_invites (group_id);
+
+CREATE INDEX IF NOT EXISTS idx_family_invites_expires
+  ON family_invites (expires_at);
+
+CREATE TABLE IF NOT EXISTS family_members (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  member_device_id TEXT NOT NULL UNIQUE,
+  member_token_hash TEXT NOT NULL,
+  member_label TEXT NOT NULL,
+  platform TEXT NOT NULL CHECK (platform IN ('ios', 'android')),
+  joined_at TEXT NOT NULL,
+  FOREIGN KEY (group_id) REFERENCES family_groups(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_family_members_group
+  ON family_members (group_id);
+
+CREATE TABLE IF NOT EXISTS family_join_attempts (
+  attempt_key TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  window_start TEXT NOT NULL
+);

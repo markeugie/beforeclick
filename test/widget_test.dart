@@ -6,10 +6,13 @@ import 'package:linksniff/main.dart';
 import 'package:linksniff/onboarding/onboarding_flow_page.dart';
 import 'package:linksniff/services/breach_monitor_service.dart';
 import 'package:linksniff/services/domain_validator.dart';
+import 'package:linksniff/services/family_sharing_service.dart';
 import 'package:linksniff/services/password_leak_checker.dart';
 import 'package:linksniff/widgets/breach_alerts_sheet.dart';
+import 'package:linksniff/widgets/family_sharing_sheet.dart';
 import 'package:linksniff/widgets/password_leak_check_sheet.dart';
 import 'package:linksniff/widgets/splash_loading_screen.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +44,7 @@ void main() {
       expect(find.text('Paste or type a website link...'), findsOneWidget);
       expect(find.text('Pin LinkSniff to Share Sheet'), findsOneWidget);
       expect(find.text('Upgrade'), findsOneWidget);
+      expect(find.text('Family Sharing'), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
@@ -95,7 +99,7 @@ void main() {
 
     // Scanning card should be visible, and result card must NOT be shown yet.
     expect(find.text('Sniffy is checking this link...'), findsOneWidget);
-    expect(find.text('Sniffy says: Looks safe!'), findsNothing);
+    expect(find.text('No red flags spotted'), findsNothing);
     expect(find.text('Open Website'), findsNothing);
 
     // Complete the online check.
@@ -117,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sniffy is checking this link...'), findsNothing);
-    expect(find.text('Sniffy says: Looks safe!'), findsOneWidget);
+    expect(find.text('No red flags spotted'), findsOneWidget);
     expect(find.text('Open Website'), findsOneWidget);
     expect(find.text('Deep Scan • Online & Local'), findsOneWidget);
   });
@@ -138,7 +142,7 @@ void main() {
     await tester.tap(find.byTooltip('Ask Sniffy'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sniffy says: Looks safe!'), findsOneWidget);
+    expect(find.text('No red flags spotted'), findsOneWidget);
     expect(find.text('Local Check • On-Device Only'), findsOneWidget);
     expect(find.text('Redirects: Not followed (offline)'), findsOneWidget);
     expect(find.text('Tracking tags removed'), findsOneWidget);
@@ -211,9 +215,10 @@ void main() {
     final args = shareCalls.single as Map<dynamic, dynamic>;
     expect(
       args['text'],
-      contains('Sniffy checked this link with LinkSniff and it looks safe:'),
+      contains('Sniffy checked this link with LinkSniff and spotted no red flags:'),
     );
     expect(args['text'], contains('https://example.com/'));
+    expect(args['text'], contains('https://linksniff.app'));
     expect(args['text'], isNot(contains('utm_source')));
   });
 
@@ -327,29 +332,43 @@ void main() {
       ),
     );
 
-    // Screen 1: Meet Sniffy + No VPN / No SMS / No account trust strip
-    expect(find.text('Meet Sniffy, your scam sniffer.'), findsOneWidget);
+    // Screen 1: Browser-gap hook + No VPN / No SMS / No account trust strip
+    expect(
+      find.text('Even Chrome & Safari miss brand-new text scams.'),
+      findsOneWidget,
+    );
     expect(
       find.text('No VPN · No SMS reading · No account required'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Try a Demo Scam Scan'));
+    await tester.tap(find.text('See What Browsers Miss'));
     await tester.pumpAndSettle();
 
-    // Screen 2: Instant 1-tap AusPost demo scam scan -> straight to Paywall
-    expect(find.text('See Sniffy catch a scam in 1 tap.'), findsOneWidget);
+    // Screen 2: Browser vs Sniffy instant AusPost demo -> straight to Paywall
+    expect(
+      find.text('Watch Sniffy catch what browsers miss.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Sniff This Fake Text'));
     await tester.pump();
     expect(find.text('Sniffy is checking this link...'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
+    expect(
+      find.text('Browser blocklists: Too new to flag yet'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Sniffy: Caught fake AusPost before you opened it'),
+      findsOneWidget,
+    );
     expect(find.text('Sniffy caught a scam!'), findsOneWidget);
-    await tester.tap(find.text('Put Sniffy on Duty'));
+    await tester.tap(find.text('Protect My Family'));
     await tester.pumpAndSettle();
 
-    // Screen 3: Soft paywall (no blocking Share Sheet step!)
+    // Screen 3: Family-focused paywall (Stop getting "Is this safe?" texts)
     expect(
-      find.text('Keep Sniffy ready for when you need him.'),
+      find.text('Stop getting “Is this safe?” texts.'),
       findsOneWidget,
     );
     expect(
@@ -436,7 +455,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(readCount, 1);
-    expect(find.text('Sniffy says: Looks safe!'), findsOneWidget);
+    expect(find.text('No red flags spotted'), findsOneWidget);
   });
 
   testWidgets('Paste & Check extracts URL from full multi-line AUPOST SMS',
@@ -483,8 +502,11 @@ void main() {
     await tester.tap(find.text('Paste & Check'));
     await tester.pumpAndSettle();
 
-    expect(find.text('https://ausposthub.click/Audtlok'), findsOneWidget);
-    expect(find.text('High Risk — Be Careful'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'https://ausposthub.click/Audtlok',
+    );
+    expect(find.text('Sniffy caught a scam!'), findsOneWidget);
   });
 
   testWidgets(
@@ -495,8 +517,30 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const LinkSniffApp(showSplash: false));
+      const channel = MethodChannel('linksniff/share');
+      final openedUrls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          if (call.method == 'openExternalBrowser') {
+            final args = Map<Object?, Object?>.from(call.arguments as Map);
+            openedUrls.add(args['url'] as String);
+            return true;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
 
+      await tester.pumpWidget(const LinkSniffApp(showSplash: false));
+      await tester.pumpAndSettle();
+
+      // "Already clicked a bad link?" now lives directly on the homepage.
       await tester.scrollUntilVisible(
         find.text('Already clicked a bad link?'),
         200,
@@ -511,11 +555,55 @@ void main() {
         find.textContaining('call your bank using the number on the back'),
         findsOneWidget,
       );
+      expect(find.textContaining('contact IDCARE'), findsOneWidget);
+      expect(find.textContaining('Report the text or link to Scamwatch'), findsOneWidget);
+
+      // Verify inline IDCARE and Scamwatch links have active tap recognizers.
+      TextSpan? findLinkSpan(String needle, String label) {
+        final richText = tester.widget<RichText>(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().contains(needle),
+          ),
+        );
+        TextSpan? found;
+        richText.text.visitChildren((span) {
+          if (span is TextSpan && span.text == label) {
+            found = span;
+            return false;
+          }
+          return true;
+        });
+        return found;
+      }
+
+      final idcareLink = findLinkSpan('contact IDCARE', 'IDCARE')!;
+      (idcareLink.recognizer as TapGestureRecognizer).onTap!();
+
+      final scamwatchLink = findLinkSpan(
+        'Report the text or link to Scamwatch',
+        'Scamwatch',
+      )!;
+      (scamwatchLink.recognizer as TapGestureRecognizer).onTap!();
+
+      expect(openedUrls, [
+        'https://www.idcare.org/',
+        'https://www.scamwatch.gov.au/report-a-scam',
+      ]);
+
+      // Open Safety Checkup sheet from the calm 2-zone home quick-tools row.
+      await tester.scrollUntilVisible(
+        find.text('Safety Checkup'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Safety Checkup'));
+      await tester.tap(find.text('Safety Checkup'));
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
         find.text('IDCARE'),
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('Scamwatch (ACCC)'), findsOneWidget);
       expect(find.text('IDCARE'), findsOneWidget);
@@ -536,6 +624,8 @@ void main() {
               return false;
             case 'getHasSeenOnboarding':
               return true;
+            case 'getScanLogs':
+              return '[{"url":"https://example.com","domain":"example.com","riskLevel":"safe","opened":false,"scannedAt":"2026-12-30T00:00:00.000Z"}]';
             default:
               return null;
           }
@@ -573,7 +663,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(bannerText), findsNothing);
-      expect(find.text('Sniffy says: Looks safe!'), findsOneWidget);
+      expect(find.text('No red flags spotted'), findsWidgets);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
@@ -594,6 +684,8 @@ void main() {
               return true;
             case 'getHasSeenOnboarding':
               return true;
+            case 'getScanLogs':
+              return '[{"url":"https://example.com","domain":"example.com","riskLevel":"safe","opened":false,"scannedAt":"2026-12-30T00:00:00.000Z"}]';
             default:
               return null;
           }
@@ -652,7 +744,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('PRO'), findsWidgets);
-      expect(find.text('Unlimited deep safety scans active • No VPN'),
+      expect(find.text('Unlimited deep scans active • No VPN'),
           findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'https://example.com');
@@ -660,7 +752,7 @@ void main() {
       await tester.tap(find.byTooltip('Ask Sniffy'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Sniffy says: Looks safe!'), findsOneWidget);
+      expect(find.text('No red flags spotted'), findsWidgets);
       expect(find.text('Deep Scan • Online & Local'), findsOneWidget);
     },
   );
@@ -930,4 +1022,351 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Shows browser-blocklist badge, Ask Family CTA, and local stats pill',
+    (WidgetTester tester) async {
+      const shareChannel = MethodChannel('linksniff/share');
+      final shareCalls = <dynamic>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        shareChannel,
+        (call) async {
+          switch (call.method) {
+            case 'getHasSeenOnboarding':
+              return true;
+            case 'getOnlineCheckEnabled':
+              return true;
+            case 'getScanLogs':
+              return '[{"url":"https://example.com","domain":"example.com","riskLevel":"safe","opened":false,"scannedAt":"2026-12-30T00:00:00.000Z"}]';
+            case 'shareApp':
+              shareCalls.add(call.arguments);
+              return null;
+            default:
+              return null;
+          }
+        },
+      );
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          shareChannel,
+          null,
+        );
+      });
+
+      final completer = Completer<DomainValidationResult>();
+      completer.complete(
+        const DomainValidationResult(
+          originalUrl: 'https://ausposthub.click/Audtlok',
+          finalUrl: 'https://ausposthub.click/Audtlok',
+          domain: 'ausposthub.click',
+          registrableDomain: 'ausposthub.click',
+          riskLevel: RiskLevel.high,
+          warnings: [
+            'Looks like it may be pretending to be Australia Post (real site is auspost.com.au).',
+          ],
+          redirectChain: ['https://ausposthub.click/Audtlok'],
+          onlineCheckUsed: true,
+          onlineCheckRequested: true,
+          webRiskFlagged: false,
+        ),
+      );
+
+      await tester.pumpWidget(
+        LinkSniffApp(
+          validator: _DelayedFakeValidator(completer),
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Sniffy checked 1 link · all clear so far'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.byType(TextField),
+        'https://ausposthub.click/Audtlok',
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Ask Sniffy'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Caught before browser blocklists'),
+        findsOneWidget,
+      );
+      expect(find.text('Ask Family (“Is this safe?”)'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Ask Family (“Is this safe?”)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Ask Family (“Is this safe?”)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ask Family (“Is this safe?”)'));
+      await tester.pumpAndSettle();
+
+      expect(shareCalls, hasLength(1));
+      final args = shareCalls.single as Map<dynamic, dynamic>;
+      expect(args['text'], contains('is this link safe?'));
+      expect(args['text'], contains('ausposthub.click'));
+      expect(args['text'], contains('https://linksniff.app'));
+    },
+  );
+
+  testWidgets('Shared link opens focused Quick Verdict overlay',
+      (WidgetTester tester) async {
+    const shareChannel = MethodChannel('linksniff/share');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      shareChannel,
+      (call) async {
+        switch (call.method) {
+          case 'getInitialSharedUrl':
+            return 'https://ausposthub.click/Audtlok';
+          case 'getHasSeenOnboarding':
+            return true;
+          case 'getOnlineCheckEnabled':
+            return false;
+          default:
+            return null;
+        }
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        shareChannel,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(const LinkSniffApp(showSplash: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Close & Stay Safe'), findsOneWidget);
+    expect(find.text('Local check only — stay cautious'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Open Website Anyway'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Trusted site fast-passes intercepted safe link to browser',
+      (WidgetTester tester) async {
+    const shareChannel = MethodChannel('linksniff/share');
+    final openedUrls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      shareChannel,
+      (call) async {
+        switch (call.method) {
+          case 'getTrustedDomains':
+            return '["bom.gov.au"]';
+          case 'getInitialSharedUrl':
+            return 'https://www.bom.gov.au/nsw/';
+          case 'getHasSeenOnboarding':
+            return true;
+          case 'getOnlineCheckEnabled':
+            return true;
+          case 'openExternalBrowser':
+            openedUrls.add((call.arguments as Map)['url'].toString());
+            return true;
+          default:
+            return null;
+        }
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        shareChannel,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(const LinkSniffApp(showSplash: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trusted site — opened www.bom.gov.au'), findsOneWidget);
+    expect(find.text('Always trust www.bom.gov.au'), findsNothing);
+    // On iOS test platform url_launcher handles it; verify no blocking sheet popped.
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  test('Family code normalization, validation, and formatting work', () {
+    expect(normalizeFamilyCode(' k7p-4m9 '), 'K7P4M9');
+    expect(formatFamilyCode('k7p4m9'), 'K7P-4M9');
+    expect(isValidFamilyCode('K7P-4M9'), isTrue);
+    expect(isValidFamilyCode('K7P0M9'), isFalse); // excludes ambiguous 0
+    expect(isValidFamilyCode('K7P4M'), isFalse); // too short
+  });
+
+  testWidgets('FamilySharingSheet creates short invite code and joins by code',
+      (WidgetTester tester) async {
+    final fakeService = _FakeFamilySharingService();
+    final sharedCodes = <String>[];
+    FamilyState? lastState;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FamilySharingSheet(
+            service: fakeService,
+            initialState: FamilyState.empty,
+            canHostFamily: true,
+            onStateChanged: (next) => lastState = next,
+            onShareInvite: (code) async => sharedCodes.add(code),
+          ),
+        ),
+      ),
+    );
+
+    // Owner creates a short 6-character code.
+    await tester.ensureVisible(find.text('Create Short Invite Code'));
+    await tester.tap(find.text('Create Short Invite Code'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('K7P-4M9'), findsOneWidget);
+    expect(find.text('1 of 5 family members'), findsOneWidget);
+    expect(lastState?.isOwner, isTrue);
+
+    await tester.tap(find.text('Share Invite Code'));
+    await tester.pumpAndSettle();
+    expect(sharedCodes, ['K7P-4M9']);
+
+    // Member joins using a short code (fresh sheet state).
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FamilySharingSheet(
+            key: const ValueKey('member-sheet'),
+            service: fakeService,
+            initialState: FamilyState.empty,
+            canHostFamily: false,
+            onStateChanged: (next) => lastState = next,
+            onShareInvite: (code) async => sharedCodes.add(code),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'k7p-4m9');
+    await tester.enterText(find.byType(TextField).at(1), 'Mom’s Phone');
+    await tester.tap(find.text('Join Family Plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sniffy Family Active'), findsOneWidget);
+    expect(find.text('This phone: Mom’s Phone'), findsOneWidget);
+    expect(lastState?.isMember, isTrue);
+  });
+
+  testWidgets(
+    'Android home screen shows Family Sharing card and opens sheet',
+    (WidgetTester tester) async {
+      final fakeService = _FakeFamilySharingService();
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        LinkSniffApp(
+          familySharingService: fakeService,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Family Sharing'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Family Sharing'), findsOneWidget);
+      await tester.ensureVisible(find.text('Family Sharing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Family Sharing'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Have a family code?'), findsOneWidget);
+      expect(find.text('Create Short Invite Code'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+}
+
+class _FakeFamilySharingService implements FamilySharingService {
+  FamilyState _state = FamilyState.empty;
+
+  @override
+  Future<FamilyState> loadLocalState() async => _state;
+
+  @override
+  Future<FamilyState> refreshStatus(FamilyState current) async => current;
+
+  @override
+  Future<FamilyState> createOrGetInvite({
+    required FamilyState current,
+    bool regenerate = false,
+  }) async {
+    _state = FamilyState(
+      role: FamilyRole.owner,
+      active: true,
+      groupId: 'grp-1',
+      maxMembers: 5,
+      memberCount: 1,
+      ownerToken: 'owner-token-1234567890',
+      invite: FamilyInvite(
+        code: regenerate ? 'R2D3F4' : 'K7P4M9',
+        formattedCode: regenerate ? 'R2D-3F4' : 'K7P-4M9',
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
+      ),
+    );
+    return _state;
+  }
+
+  @override
+  Future<FamilyState> revokeInvite(FamilyState current) async {
+    _state = current.copyWith(clearInvite: true);
+    return _state;
+  }
+
+  @override
+  Future<FamilyState> removeMember({
+    required FamilyState current,
+    required String memberId,
+  }) async {
+    final nextMembers =
+        current.members.where((m) => m.id != memberId).toList();
+    _state = current.copyWith(
+      members: nextMembers,
+      memberCount: 1 + nextMembers.length,
+    );
+    return _state;
+  }
+
+  @override
+  Future<FamilyState> joinWithCode({
+    required String code,
+    String? memberLabel,
+  }) async {
+    _state = FamilyState(
+      role: FamilyRole.member,
+      active: true,
+      groupId: 'grp-1',
+      maxMembers: 5,
+      memberCount: 2,
+      memberId: 'mem-1',
+      memberToken: 'member-token-1234567890',
+      memberLabel: memberLabel ?? 'Family phone',
+    );
+    return _state;
+  }
+
+  @override
+  Future<FamilyState> leaveFamily(FamilyState current) async {
+    _state = FamilyState.empty;
+    return _state;
+  }
 }

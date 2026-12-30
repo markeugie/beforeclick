@@ -13,7 +13,7 @@
     {
       "binding": "MONITOR_DB",
       "database_name": "linksniff-monitor",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_id": "0264736a-9bba-4512-8b29-0b56d311527f"
     }
   ],
   "triggers": {

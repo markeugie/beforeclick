@@ -8,12 +8,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.textclassifier.TextClassifier
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 class MainActivity : FlutterActivity() {
     private val channelName = "linksniff/share"
@@ -34,7 +36,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingUrl = extractViewUrl(intent)
+        pendingUrl = extractIncomingText(intent)
         pendingQuickAction = extractQuickAction(intent)
     }
 
@@ -95,11 +97,16 @@ class MainActivity : FlutterActivity() {
                 "hasClipboardUrl" -> {
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     val desc = clipboard?.primaryClipDescription
-                    val hasText = desc != null && (
-                        desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-                        desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
-                    )
-                    result.success(hasText)
+                    val hasUrl = when {
+                        desc == null -> false
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            desc.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE -> {
+                            desc.getConfidenceScore(TextClassifier.TYPE_URL) >= 0.5f
+                        }
+                        else -> desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                            desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+                    }
+                    result.success(hasUrl)
                 }
                 "getShareSheetPinned" -> {
                     result.success(prefs().getBoolean("shareSheetPinned", false))
@@ -170,6 +177,36 @@ class MainActivity : FlutterActivity() {
                     prefs().edit().putString("scanLogs", payload).apply()
                     result.success(null)
                 }
+                "getDeviceId" -> {
+                    val existing = prefs().getString("familyDeviceId", null)
+                    if (!existing.isNullOrBlank()) {
+                        result.success(existing)
+                    } else {
+                        val created = UUID.randomUUID().toString()
+                        prefs().edit().putString("familyDeviceId", created).apply()
+                        result.success(created)
+                    }
+                }
+                "getFamilyState" -> {
+                    result.success(prefs().getString("familyState", null))
+                }
+                "saveFamilyState" -> {
+                    val payload = call.arguments as? String
+                    if (payload.isNullOrBlank()) {
+                        prefs().edit().remove("familyState").apply()
+                    } else {
+                        prefs().edit().putString("familyState", payload).apply()
+                    }
+                    result.success(null)
+                }
+                "getTrustedDomains" -> {
+                    result.success(prefs().getString("trustedDomains", null))
+                }
+                "saveTrustedDomains" -> {
+                    val payload = call.arguments as? String ?: "[]"
+                    prefs().edit().putString("trustedDomains", payload).apply()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -194,7 +231,7 @@ class MainActivity : FlutterActivity() {
             !customUrl.isNullOrBlank() ->
                 "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!\n$customUrl"
             else ->
-                "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!\nhttps://github.com/markeugie/beforeclick"
+                "Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff!\nhttps://linksniff.app"
         }
         return try {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -223,7 +260,7 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
-        val url = extractViewUrl(intent) ?: return
+        val url = extractIncomingText(intent) ?: return
         if (shareChannel != null) {
             shareChannel?.invokeMethod("onSharedUrl", url)
         } else {
@@ -235,16 +272,37 @@ class MainActivity : FlutterActivity() {
         return if (intent?.action == pasteShortcutAction) "paste_and_sniff" else null
     }
 
-    private fun extractViewUrl(intent: Intent?): String? {
-        if (intent?.action != Intent.ACTION_VIEW) return null
-        val data = intent.data ?: return null
-        val scheme = data.scheme?.lowercase() ?: return null
-        if (scheme != "http" && scheme != "https") return null
-        return data.toString()
+    private val maxIncomingTextLength = 8192
+
+    private fun extractIncomingText(intent: Intent?): String? {
+        if (intent == null) return null
+        val raw = when (intent.action) {
+            Intent.ACTION_VIEW -> {
+                val data = intent.data ?: return null
+                val scheme = data.scheme?.lowercase() ?: return null
+                if (scheme == "http" || scheme == "https") data.toString() else null
+            }
+            Intent.ACTION_SEND -> {
+                if (intent.type?.startsWith("text/") == true) {
+                    intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            }
+            Intent.ACTION_PROCESS_TEXT -> {
+                val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+                    ?: intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT_READONLY)
+                text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            else -> null
+        }
+        return raw?.take(maxIncomingTextLength)
     }
 
     private fun openInExternalBrowser(url: String): Boolean {
         val uri = Uri.parse(url)
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
         val probeIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
 
         val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

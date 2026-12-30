@@ -1,7 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for Online Safety Check and Password Leak Check in release builds -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Used only while scanning a QR code; nothing is saved or uploaded -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:label="LinkSniff"
         android:name="${applicationName}"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -33,15 +39,37 @@
                 <data android:scheme="https" />
             </intent-filter>
             <!-- Intercept links shared via Android Share Sheet -->
-            <intent-filter android:label="Sniff">
+            <intent-filter android:label="LinkSniff">
                 <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Show "Sniff" in the floating text-selection menu (Messages, WhatsApp, Chrome) -->
+            <intent-filter android:label="Sniff">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
+            <!-- MainActivity forwards ACTION_VIEW URLs via linksniff/share;
+                 disable Flutter's default route push for path segments like "/Audtlok". -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
         </activity>
+        <!-- Quick Settings tile ("Sniff Link") for 1-swipe clipboard checks -->
+        <service
+            android:name=".SniffClipboardTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_sniff_tile"
+            android:label="Sniff Link"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -58,6 +86,11 @@
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
         </intent>
     </queries>
 </manifest>

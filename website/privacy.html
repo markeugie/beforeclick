@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — LinkSniff</title>
+  <meta name="description" content="LinkSniff Privacy Policy — calm, plain-English details on how your links and privacy are handled." />
+  <link rel="icon" type="image/png" href="assets/linksniff_icon.png" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f0f4f9;
+      --ink: #1f1f1f;
+      --ink-muted: #444746;
+      --border: #dde3ea;
+      --primary: #0b57d0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101418;
+        --surface: #1e242b;
+        --ink: #e8eaed;
+        --ink-muted: #aab2bc;
+        --border: #2d353f;
+        --primary: #8ab4f8;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      padding: 0 20px 64px;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    header {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 36px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 19px;
+    }
+    .brand img { width: 32px; height: 32px; border-radius: 9px; }
+    .back { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 14.5px; }
+    h1 { font-size: 32px; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .updated { color: var(--ink-muted); font-size: 14px; margin-bottom: 28px; }
+    .summary {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 28px;
+      font-size: 15.5px;
+    }
+    h2 { font-size: 20px; margin: 28px 0 10px; }
+    p, li { color: var(--ink-muted); font-size: 15.5px; margin-bottom: 12px; }
+    ul { padding-left: 22px; }
+    a { color: var(--primary); }
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-size: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: space-between;
+    }
+    footer a { text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="brand" href="/">
+        <img src="assets/linksniff_icon.png" alt="LinkSniff" />
+        <span>LinkSniff</span>
+      </a>
+      <a class="back" href="/">← Back to LinkSniff</a>
+    </header>
+
+    <main>
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: 30 December 2026</p>
+
+      <div class="summary">
+        <strong>The short version:</strong> LinkSniff requires <strong>no account</strong>, installs <strong>no VPN</strong>, and <strong>never reads your SMS inbox</strong>. We only inspect a link or password when you explicitly ask Sniffy to check it.
+      </div>
+
+      <h2>1. On-Device vs. Online Link Checks</h2>
+      <ul>
+        <li><strong>Local checks only:</strong> When <em>Online Safety Check</em> is turned off, links are checked entirely on your device. Nothing leaves your phone.</li>
+        <li><strong>Online Safety Check (on by default):</strong> When enabled, the URL you paste, share, or tap is sent over HTTPS through our Cloudflare Worker proxy (<code>linksniff-api.markeugienoleal.workers.dev</code>) to check against threat and domain services such as <strong>Google Web Risk</strong>, <strong>URLhaus</strong>, and public <strong>RDAP</strong> domain registration records. We do not sell your links or build advertising profiles.</li>
+        <li><strong>Scan history:</strong> Your recent checks are stored locally on your device only (in iOS UserDefaults / App Group or Android SharedPreferences). You can clear or delete entries anytime inside the app.</li>
+      </ul>
+
+      <h2>2. Clipboard &amp; Share Sheet</h2>
+      <ul>
+        <li>On <strong>iPhone</strong>, LinkSniff checks whether a link pattern exists on your clipboard without reading the contents until you tap <em>Check</em> or <em>Paste &amp; Check</em>.</li>
+        <li>On <strong>Android</strong>, LinkSniff checks clipboard metadata (URL classification on Android 12+) and only reads clipboard text when you tap <em>Check</em> or <em>Paste &amp; Check</em>.</li>
+      </ul>
+
+      <h2>3. Password Leak Check (k-Anonymity)</h2>
+      <p>When you use the in-app <strong>Pwned Passwords</strong> check, your password <strong>never leaves your device</strong>. LinkSniff hashes it locally with SHA-1 and sends only the first 5 characters of that hash to the Have I Been Pwned Pwned Passwords API with padding enabled.</p>
+
+      <h2>4. Family Sharing</h2>
+      <ul>
+        <li><strong>iPhone (iOS):</strong> Family Sharing is managed automatically by Apple through App Store Family Sharing. LinkSniff does not collect names, emails, or family member lists from Apple.</li>
+        <li><strong>Android:</strong> When you create or join a family plan using a short 6-character invite code, our Cloudflare Worker &amp; D1 database store a randomly generated device ID, hashed authentication tokens (SHA-256), your optional phone nickname (e.g. “Mom’s Phone”), platform, and the expiring invite code. Short-lived IP/device hashes are used for rate limiting (cleared after 15 minutes). Leaving a family or removing a member deletes their membership record right away.</li>
+      </ul>
+
+      <h2>5. Subscriptions &amp; Payments</h2>
+      <p>Payments on iOS are processed directly by <strong>Apple App Store</strong>; payments on Android (when enabled) are processed by <strong>Google Play</strong>. LinkSniff never sees or stores your card number or billing address.</p>
+
+      <h2>6. Camera &amp; QR Codes</h2>
+      <p>Camera access is used solely while you scan a QR code inside LinkSniff to read the link inside it. No photos or video are saved or uploaded.</p>
+
+      <h2>7. Analytics &amp; Advertising</h2>
+      <p>LinkSniff contains <strong>no third-party ads</strong> and <strong>no cross-app tracking SDKs</strong>. Basic operational logs on our Cloudflare Workers are used solely to keep the service reliable and prevent abuse.</p>
+
+      <h2>8. Your Choices &amp; Deletion</h2>
+      <p>Because LinkSniff does not use user accounts, you control your data directly: toggle <em>Online Safety Check</em> off anytime, delete local scan history, leave/remove Android Family Sharing devices in-app, or uninstall the app. Under the Australian Privacy Principles (APPs), you may contact us anytime with privacy questions or deletion requests.</p>
+
+      <h2>9. Contact</h2>
+      <p>Questions about privacy? Email us at <a href="mailto:support@linksniff.app">support@linksniff.app</a> or visit <a href="https://linksniff.app">https://linksniff.app</a>.</p>
+    </main>
+
+    <footer>
+      <span>© 2026 LinkSniff.</span>
+      <span><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></span>
+    </footer>
+  </div>
+</body>
+</html>
