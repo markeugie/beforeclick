@@ -1,10 +1,13 @@
 package com.app.linksniff
 
+import android.app.StatusBarManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -206,6 +209,37 @@ class MainActivity : FlutterActivity() {
                     val payload = call.arguments as? String ?: "[]"
                     prefs().edit().putString("trustedDomains", payload).apply()
                     result.success(null)
+                }
+                "requestAddQuickTile" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        result.success("unsupported")
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val sbm = getSystemService(StatusBarManager::class.java)
+                        if (sbm == null) {
+                            result.success("unsupported")
+                            return@setMethodCallHandler
+                        }
+                        val component = ComponentName(this, SniffClipboardTileService::class.java)
+                        val icon = Icon.createWithResource(this, R.drawable.ic_sniff_tile)
+                        sbm.requestAddTileService(
+                            component,
+                            "Sniff Link",
+                            icon,
+                            mainExecutor,
+                        ) { status ->
+                            val reply = when (status) {
+                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "added"
+                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "already_added"
+                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "dismissed"
+                                else -> "error"
+                            }
+                            result.success(reply)
+                        }
+                    } catch (_: Exception) {
+                        result.success("error")
+                    }
                 }
                 else -> result.notImplemented()
             }

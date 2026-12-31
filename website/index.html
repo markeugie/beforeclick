@@ -786,7 +786,7 @@
             </span>
           </a>
 
-          <!-- TODO: Replace href with your live Google Play Store URL -->
+          <!-- Hidden until Google Play verification is complete
           <a class="store-btn" href="#" aria-label="Get LinkSniff on Google Play (coming soon)">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M3.61 1.814L13.793 12 3.61 22.186a1.99 1.99 0 0 1-.61-1.43V3.244c0-.544.222-1.052.61-1.43zm11.203 11.204l2.747 2.748-11.21 6.36 8.463-9.108zm0-2.036L6.35 1.874l11.21 6.36-2.747 2.748zm3.792-.72l2.14 1.214c.84.476.84 1.572 0 2.048l-2.14 1.214-2.77-2.738 2.77-2.738z"/>
@@ -796,8 +796,9 @@
               <span class="large">Google Play</span>
             </span>
           </a>
+          -->
         </div>
-        <p class="store-note">Placeholder links — replace with your live App Store &amp; Google Play URLs before launch.</p>
+        <p class="store-note">Launching first on iPhone · Android coming soon.</p>
       </div>
     </section>
 
@@ -805,13 +806,13 @@
       <div class="container">
         <div class="section-header">
           <h2>Every screen inside LinkSniff</h2>
-          <p>See the streamlined 3-screen onboarding, 1-tap copy check, Android text-menu “Sniff,” and family plans.</p>
+          <p>See the 3-screen onboarding, instant copy &amp; QR checks, Quick Verdict overlay, Android text-menu “Sniff,” and family plans.</p>
         </div>
 
         <div class="tabs" role="tablist" aria-label="App screens">
-          <button class="tab-btn active" data-target="screen-splash" type="button">1. Quick Hook</button>
+          <button class="tab-btn active" data-target="screen-splash" type="button">1. Fast Launch</button>
           <button class="tab-btn" data-target="screen-scan" type="button">2. Browser vs Sniffy</button>
-          <button class="tab-btn" data-target="screen-share" type="button">3. Optional Pin</button>
+          <button class="tab-btn" data-target="screen-share" type="button">3. Share Sheet Pin</button>
           <button class="tab-btn" data-target="screen-home" type="button">4. Home Checker</button>
           <button class="tab-btn" data-target="screen-paywall" type="button">5. Family Plans</button>
         </div>
@@ -823,10 +824,13 @@
               <div class="notch"></div>
               <div class="phone-body splash-body">
                 <div class="splash-center">
+                  <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:var(--tip-bg);border:1px solid var(--border);font-size:0.68rem;font-weight:800;color:var(--primary);">
+                    Meet Sniffy
+                  </div>
                   <img class="splash-icon" src="assets/linksniff_icon.png" alt="LinkSniff splash icon" />
                   <div class="splash-title">LinkSniff</div>
-                  <div style="font-size:0.74rem;color:var(--ink-muted);max-width:200px;margin-top:6px;">
-                    Even Chrome &amp; Safari miss brand-new text scams.
+                  <div style="font-size:0.72rem;color:var(--ink-muted);max-width:210px;margin-top:4px;line-height:1.35;">
+                    Your calm scam-sniffing sidekick — not a bulky VPN.
                   </div>
                 </div>
                 <div class="splash-bottom">
@@ -836,7 +840,7 @@
                 </div>
               </div>
             </div>
-            <div class="screen-label">1. Instant Launch (No Forced Wait)</div>
+            <div class="screen-label">1. Fast Launch (No Forced Wait)</div>
           </div>
 
           <!-- Screen 2: Browser vs Sniffy Live Demo -->
@@ -885,18 +889,24 @@
             <div class="phone">
               <div class="notch"></div>
               <div class="phone-body">
-                <div style="font-size:0.95rem;font-weight:700;">Pin Sniff (Optional)</div>
-                <div class="p-card" style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--tip-bg);">
-                  <img src="assets/linksniff_icon.png" alt="Sniff icon" style="width:28px;height:28px;border-radius:7px;" />
-                  <span style="font-size:0.7rem;font-weight:700;">Look for this icon named “Sniff” in the Share Sheet.</span>
+                <div style="font-size:0.95rem;font-weight:700;">Pin LinkSniff (Optional)</div>
+                <div class="p-card" style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--tip-bg);">
+                  <div style="display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:6px 8px;flex-shrink:0;">
+                    <img src="assets/linksniff_icon.png" alt="LinkSniff Share Sheet icon" style="width:28px;height:28px;border-radius:7px;" />
+                    <span style="font-size:0.56rem;font-weight:700;color:var(--ink);">LinkSniff</span>
+                  </div>
+                  <div>
+                    <div style="font-size:0.72rem;font-weight:700;">Look for LinkSniff in the Share Sheet</div>
+                    <div style="font-size:0.62rem;color:var(--ink-muted);margin-top:2px;">Pin it to your top row for 1-tap scam checks from Messages, Mail, or WhatsApp.</div>
+                  </div>
                 </div>
                 <div class="p-card" style="display:flex;flex-direction:column;gap:6px;padding:10px;">
                   <div class="step-mini"><span class="step-num">1</span><span>Scroll right → tap More (•••)</span></div>
-                  <div class="step-mini"><span class="step-num">2</span><span>Tap Edit → green + next to Sniff</span></div>
+                  <div class="step-mini"><span class="step-num">2</span><span>Tap Edit → green + next to LinkSniff</span></div>
                   <div class="step-mini"><span class="step-num">3</span><span>Tap Done to save to top row</span></div>
                 </div>
                 <div class="gif-wrap">
-                  <img src="assets/pin_share_sheet.gif" alt="Walkthrough showing how to pin Sniff to the iOS Share Sheet" />
+                  <img src="assets/pin_share_sheet.gif" alt="Walkthrough showing how to pin LinkSniff to the iOS Share Sheet" />
                 </div>
                 <div style="text-align:center;font-size:0.64rem;color:var(--ink-muted);">
                   No worries if you skip — just copy any link &amp; open LinkSniff anytime.
@@ -904,7 +914,7 @@
                 <div class="p-btn">Open Share Sheet</div>
               </div>
             </div>
-            <div class="screen-label">3. Optional Share Sheet Guide (GIF)</div>
+            <div class="screen-label">3. Share Sheet Pin Guide (GIF)</div>
           </div>
 
           <!-- Screen 4: Home Link Checker -->
@@ -912,46 +922,59 @@
             <div class="phone">
               <div class="notch"></div>
               <div class="phone-body">
-                <div class="home-header">
-                  <img src="assets/linksniff_icon.png" alt="LinkSniff" />
-                  <span>LinkSniff</span>
+                <div class="home-header" style="justify-content:space-between;">
+                  <span style="display:inline-flex;align-items:center;gap:8px;">
+                    <img src="assets/linksniff_icon.png" alt="LinkSniff" />
+                    <span>LinkSniff</span>
+                  </span>
+                  <span style="font-size:0.56rem;font-weight:800;letter-spacing:0.04em;background:var(--primary);color:var(--on-primary);padding:2px 6px;border-radius:6px;">PRO</span>
                 </div>
                 <div style="font-size:0.7rem;background:var(--tip-bg);border-radius:12px;padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
                   <span><strong>You copied a link</strong><br/><small style="color:var(--ink-muted);">Tap once to check safely</small></span>
                   <span style="background:var(--primary);color:var(--on-primary);padding:4px 10px;border-radius:999px;font-weight:700;">Check</span>
                 </div>
                 <div class="p-card">
-                  <div style="font-size:0.78rem;color:var(--ink-muted);">Paste or type a website link...</div>
-                  <div class="pill-row">
-                    <span class="mini-pill">Paste &amp; Check</span>
-                    <span class="mini-pill">Scan QR</span>
+                  <div style="font-size:0.78rem;color:var(--ink-muted);">Paste a message or link to check...</div>
+                  <div class="pill-row" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <span class="mini-pill" style="text-align:center;border-radius:10px;padding:7px 8px;">Paste &amp; Check</span>
+                    <span class="mini-pill" style="text-align:center;border-radius:10px;padding:7px 8px;">Scan QR</span>
                   </div>
+                </div>
+                <div style="align-self:flex-start;font-size:0.62rem;font-weight:700;color:var(--primary);background:var(--card);border:1px solid var(--border);border-radius:999px;padding:4px 9px;">
+                  ▷ Try a sample AusPost scam
                 </div>
                 <div class="toggle-card">
                   <div>
-                    <strong>Online Safety Check</strong>
-                    <small>Checks scam lists &amp; hidden links • 5 of 5 free left this month</small>
+                    <strong style="display:inline-flex;align-items:center;gap:5px;">Online Safety Check <span style="font-size:0.5rem;font-weight:800;background:var(--primary);color:var(--on-primary);padding:1px 5px;border-radius:5px;">PRO</span></strong>
+                    <small>Unlimited deep scans • No VPN</small>
                   </div>
                   <span class="fake-switch"></span>
                 </div>
-                <div style="font-size:0.68rem;background:var(--safe-bg);color:var(--safe-fg);border-radius:999px;padding:5px 10px;font-weight:700;">
-                  Sniffy checked 4 links · flagged 1 risky site
+                <div style="font-size:0.58rem;line-height:1.3;background:var(--tip-bg);color:var(--ink);border-radius:11px;padding:6px 9px;font-weight:600;">
+                  🛡 Getting lots of scam texts? Check privately in <strong>Breach &amp; Safety</strong>.
                 </div>
-                <div class="p-card">
-                  <div style="font-size:0.74rem;font-weight:700;">Safety &amp; Breach Checkup</div>
-                  <div style="font-size:0.64rem;color:var(--ink-muted);margin:3px 0 6px;">Already clicked a bad link? • 5 first-aid steps</div>
-                  <div class="tools-grid">
-                    <div class="tool-tile">Passwords (In-app)</div>
-                    <div class="tool-tile">Scamwatch</div>
-                    <div class="tool-tile">Cyber.gov.au</div>
-                    <div class="tool-tile">IDCARE</div>
-                    <div class="tool-tile">Safe Browsing</div>
-                    <div class="tool-tile">HIBP</div>
+                <div class="p-card" style="background:var(--surface);border-color:transparent;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;">
+                  <div>
+                    <div style="font-size:0.68rem;font-weight:700;">Pin LinkSniff to Share Sheet</div>
+                    <div style="font-size:0.58rem;color:var(--ink-muted);">Pinned ✓ · Tested once ✓</div>
                   </div>
+                  <span style="font-size:0.6rem;font-weight:700;color:var(--primary);">Guide ›</span>
+                </div>
+                <div class="tools-grid" style="margin-top:0;">
+                  <div class="tool-tile">Breach &amp; Safety</div>
+                  <div class="tool-tile">History (4)</div>
+                  <div class="tool-tile">Family Sharing</div>
+                </div>
+                <div style="background:var(--high-bg);color:var(--high-fg);border-radius:14px;padding:8px 10px;font-size:0.66rem;">
+                  <strong>Already clicked a bad link?</strong>
+                  <div style="color:var(--ink);font-size:0.58rem;margin-top:2px;line-height:1.3;">5 calm first-aid steps with direct links to <u><strong>IDCARE</strong></u> and <u><strong>Scamwatch</strong></u>.</div>
+                </div>
+                <div style="text-align:center;font-size:0.6rem;font-weight:700;color:var(--primary);margin-top:auto;">
+                  Send beta feedback
                 </div>
               </div>
             </div>
-            <div class="screen-label">4. Homepage &amp; First-Aid Tools</div>
+            <div class="screen-label">4. Homepage &amp; Emergency First-Aid</div>
           </div>
 
           <!-- Screen 5: Paywall -->
@@ -1000,15 +1023,15 @@
         <div class="features">
           <div class="feature-card">
             <h3>Catches scams browsers miss</h3>
-            <p>Brand-new parcel and bank scams appear before Chrome or Safari blocklists update. Sniffy flags look-alike brands, risky TLDs, and redirects first.</p>
+            <p>Brand-new parcel and bank scams appear before Chrome or Safari blocklists update. Sniffy expands short links server-side so your IP stays private, and flags look-alike brands early.</p>
           </div>
           <div class="feature-card">
-            <h3>Zero-setup copy, paste &amp; “Sniff”</h3>
-            <p>Copy a whole SMS and open LinkSniff—zero paste popups on iPhone. On Android, highlight text and tap “Sniff” right next to Copy.</p>
+            <h3>Paste, Share, QR &amp; Quick Verdict</h3>
+            <p>Copy a whole SMS, scan any QR code on iPhone or Android, or share directly to LinkSniff. On Android, highlight text to tap “Sniff” or swipe down for the Quick Settings tile.</p>
           </div>
           <div class="feature-card">
-            <h3>Ask Family &amp; digital first-aid</h3>
-            <p>One-tap “Ask Family” second opinion, private in-app Password Leak Check, plus Scamwatch, Cyber.gov.au, and IDCARE recovery guides.</p>
+            <h3>Breach &amp; Safety, without the VPN</h3>
+            <p>Checks only the link you pick — never runs in the background or slows your phone. High-risk verdicts link straight to the private Password Leak Check, plus IDCARE, Scamwatch, and Cyber.gov.au.</p>
           </div>
         </div>
       </div>
@@ -1025,15 +1048,17 @@
             <span class="large">App Store</span>
           </span>
         </a>
+        <!-- Hidden until Google Play verification is complete
         <a class="store-btn" href="#" aria-label="Get it on Google Play">
           <span class="meta">
             <span class="small">Get it on</span>
             <span class="large">Google Play</span>
           </span>
         </a>
+        -->
       </div>
       <div style="margin-top: 12px; font-size: 13.5px; color: var(--ink-muted);">
-        Family Sharing: automatic on iPhone via Apple Family Sharing · short 6-character code on Android.
+        Automatic Apple Family Sharing on iPhone · Android coming soon.
       </div>
       <div style="margin-top: 10px; font-size: 13.5px;">
         <a href="/privacy" style="color: var(--primary); text-decoration: none; font-weight: 600;">Privacy Policy</a>

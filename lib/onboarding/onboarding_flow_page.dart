@@ -368,66 +368,122 @@ class _MeetSniffyStep extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: ListView(
               children: [
-                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: palette.tipBg,
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(26),
                     border: Border.all(color: colorScheme.outlineVariant),
                   ),
                   child: Column(
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
+                      Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: SizedBox(
-                              width: 128,
-                              height: 128,
-                              child: Image.asset(
-                                OnboardingFlowPage.sniffyHeroAsset,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Image.asset(
-                                  'assets/icon/linksniff_icon.png',
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            right: -8,
-                            bottom: -8,
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: palette.cardSurface,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: colorScheme.primary.withValues(alpha: 0.25),
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.08),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(18),
+                                child: SizedBox(
+                                  width: 84,
+                                  height: 84,
+                                  child: Image.asset(
+                                    OnboardingFlowPage.sniffyHeroAsset,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Image.asset(
+                                      'assets/icon/linksniff_icon.png',
+                                      fit: BoxFit.cover,
+                                    ),
                                   ),
-                                ],
+                                ),
                               ),
-                              child: Icon(
-                                Icons.saved_search_rounded,
-                                size: 28,
-                                color: colorScheme.primary,
+                              Positioned(
+                                right: -6,
+                                bottom: -6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: palette.cardSurface,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: colorScheme.primary
+                                          .withValues(alpha: 0.25),
+                                      width: 1.5,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.08),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    Icons.saved_search_rounded,
+                                    size: 18,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: palette.cardSurface,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: colorScheme.primary
+                                          .withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.pets_rounded,
+                                        size: 14,
+                                        color: colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Meet Sniffy',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: colorScheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Your calm scam-sniffing sidekick — not a bulky VPN.',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.3,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

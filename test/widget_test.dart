@@ -42,9 +42,16 @@ void main() {
 
       expect(find.text('LinkSniff'), findsOneWidget);
       expect(find.text('Paste or type a website link...'), findsOneWidget);
+      expect(find.text('Try a sample AusPost scam'), findsOneWidget);
       expect(find.text('Pin LinkSniff to Share Sheet'), findsOneWidget);
       expect(find.text('Upgrade'), findsOneWidget);
       expect(find.text('Family Sharing'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Send beta feedback'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Send beta feedback'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
@@ -332,7 +339,8 @@ void main() {
       ),
     );
 
-    // Screen 1: Browser-gap hook + No VPN / No SMS / No account trust strip
+    // Screen 1: Playful Meet Sniffy intro + Browser-gap hook + trust strip
+    expect(find.text('Meet Sniffy'), findsOneWidget);
     expect(
       find.text('Even Chrome & Safari miss brand-new text scams.'),
       findsOneWidget,
@@ -590,14 +598,14 @@ void main() {
         'https://www.scamwatch.gov.au/report-a-scam',
       ]);
 
-      // Open Safety Checkup sheet from the calm 2-zone home quick-tools row.
+      // Open Breach & Safety sheet from the calm 2-zone home quick-tools row.
       await tester.scrollUntilVisible(
-        find.text('Safety Checkup'),
+        find.text('Breach & Safety'),
         -200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.ensureVisible(find.text('Safety Checkup'));
-      await tester.tap(find.text('Safety Checkup'));
+      await tester.ensureVisible(find.text('Breach & Safety'));
+      await tester.tap(find.text('Breach & Safety'));
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(

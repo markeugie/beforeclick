@@ -99,7 +99,7 @@ struct NotifyLinkCheckIntent: AppIntent {
     let title = switch report.risk {
     case "High Risk": "Sniffy caught a risky link"
     case "Caution": "Sniffy says: Use caution"
-    default: "Sniffy says: Looks safe"
+    default: "No red flags spotted"
     }
 
     let center = UNUserNotificationCenter.current()
@@ -250,7 +250,7 @@ private enum LinkSniffQuickInspector {
       let reasons = cautionSignals.joined(separator: "; ")
       return ("Caution", "Use Caution (\(host)): \(reasons).")
     }
-    return ("Safe", "Looks Safe on device: \(host) (HTTPS, no structural red flags).")
+    return ("Safe", "No red flags spotted on device: \(host) (HTTPS, no structural red flags).")
   }
 
   private static func isRawIp(_ host: String) -> Bool {
