@@ -68,6 +68,8 @@
 	</array>
 	<key>AppGroupId</key>
 	<string>group.app.linksniff.linksniff</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>LinkSniff uses the camera to scan QR codes and check links before you open them.</string>
 	<key>CFBundleURLTypes</key>

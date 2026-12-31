@@ -2420,7 +2420,17 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                Text(
+                  'Designed by a human for family safety, and coded with help from Gemini & Antigravity.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
@@ -2781,6 +2791,15 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Human-made · Built with Gemini & Antigravity',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
+                ),
               ),
             ],
           ),
