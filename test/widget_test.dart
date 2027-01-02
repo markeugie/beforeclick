@@ -86,7 +86,7 @@ void main() {
 
     expect(find.textContaining('doesn’t look like a web link'), findsOneWidget);
     expect(find.text('High Risk — Be Careful'), findsNothing);
-    expect(find.text('Open Website Anyway'), findsNothing);
+    expect(find.text('Open website anyway'), findsNothing);
   });
 
   testWidgets('Hides result card while online scan is in progress',
@@ -107,7 +107,7 @@ void main() {
     // Scanning card should be visible, and result card must NOT be shown yet.
     expect(find.text('Sniffy is checking this link...'), findsOneWidget);
     expect(find.text('No red flags spotted'), findsNothing);
-    expect(find.text('Open Website'), findsNothing);
+    expect(find.text('Open website'), findsNothing);
 
     // Complete the online check.
     completer.complete(
@@ -129,7 +129,7 @@ void main() {
 
     expect(find.text('Sniffy is checking this link...'), findsNothing);
     expect(find.text('No red flags spotted'), findsOneWidget);
-    expect(find.text('Open Website'), findsOneWidget);
+    expect(find.text('Open website'), findsOneWidget);
     expect(find.text('Deep Scan • Online & Local'), findsOneWidget);
   });
 
@@ -153,7 +153,7 @@ void main() {
     expect(find.text('Local Check • On-Device Only'), findsOneWidget);
     expect(find.text('Redirects: Not followed (offline)'), findsOneWidget);
     expect(find.text('Tracking tags removed'), findsOneWidget);
-    expect(find.text('Open Clean Link'), findsOneWidget);
+    expect(find.text('Open clean link'), findsOneWidget);
   });
 
   testWidgets('AppBar fits without overflow on narrow 360dp viewport',
@@ -342,61 +342,59 @@ void main() {
     // Screen 1: Playful Meet Sniffy intro + Browser-gap hook + trust strip
     expect(find.text('Meet Sniffy'), findsOneWidget);
     expect(
-      find.text('Even Chrome & Safari miss brand-new text scams.'),
+      find.text('Even Chrome & Safari miss brand-new text scams'),
       findsOneWidget,
     );
     expect(
       find.text('No VPN · No SMS reading · No account required'),
       findsOneWidget,
     );
-    await tester.tap(find.text('See What Browsers Miss'));
+    await tester.tap(find.text('See what browsers miss'));
     await tester.pumpAndSettle();
 
     // Screen 2: Browser vs Sniffy instant AusPost demo -> straight to Paywall
     expect(
-      find.text('Watch Sniffy catch what browsers miss.'),
+      find.text('Watch Sniffy catch what browsers miss'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Sniff This Fake Text'));
+    await tester.tap(find.text('Sniff this fake text'));
     await tester.pump();
-    expect(find.text('Sniffy is checking this link...'), findsOneWidget);
+    expect(find.text('Sniffy is checking this link…'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(
-      find.text('Browser blocklists: Too new to flag yet'),
+      find.text('Browser blocklists: too new to flag yet'),
       findsOneWidget,
     );
     expect(
-      find.text('Sniffy: Caught fake AusPost before you opened it'),
+      find.text('Sniffy: caught fake AusPost before you opened it'),
       findsOneWidget,
     );
-    expect(find.text('Sniffy caught a scam!'), findsOneWidget);
-    await tester.tap(find.text('Protect My Family'));
+    expect(find.text('Sniffy caught a scam'), findsOneWidget);
+    await tester.tap(find.text('Protect my family'));
     await tester.pumpAndSettle();
 
     // Screen 3: Family-focused paywall (Stop getting "Is this safe?" texts)
     expect(
-      find.text('Stop getting “Is this safe?” texts.'),
+      find.text('Stop getting “Is this safe?” texts'),
       findsOneWidget,
     );
     expect(
       find.text('No VPN · No SMS reading · No account required'),
       findsOneWidget,
     );
-    expect(find.text('Both Pro plans include:'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('\$34.99/yr AUD'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
+    expect(find.text('Both Pro plans include'), findsOneWidget);
+    // Both plan cards and the Best value badge must be visible in full on 390×844 without scrolling.
+    final familyCardBottom = tester.getRect(find.text('Sniffy Family')).bottom;
+    final personalCardBottom =
+        tester.getRect(find.text('Sniffy Personal')).bottom;
+    final ctaTop =
+        tester.getRect(find.text('Get Sniffy Family — \$34.99/yr AUD')).top;
+    expect(find.text('Best value'), findsOneWidget);
     expect(find.text('\$34.99/yr AUD'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('Sniffy Personal'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
     expect(find.text('\$19.99/yr AUD'), findsOneWidget);
+    expect(familyCardBottom, lessThan(ctaTop));
+    expect(personalCardBottom, lessThan(ctaTop));
 
     await tester.tap(find.text('Sniffy Personal'));
     await tester.pump();
@@ -514,7 +512,7 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       'https://ausposthub.click/Audtlok',
     );
-    expect(find.text('Sniffy caught a scam!'), findsOneWidget);
+    expect(find.text('Sniffy caught a scam'), findsOneWidget);
   });
 
   testWidgets(
@@ -751,7 +749,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('PRO'), findsWidgets);
+      expect(find.text('Pro'), findsWidgets);
       expect(find.text('Unlimited deep scans active • No VPN'),
           findsOneWidget);
 
@@ -854,7 +852,7 @@ void main() {
     expect(textField.obscureText, isTrue);
 
     await tester.enterText(find.byType(TextField), 'password');
-    await tester.tap(find.text('Check Password Safely'));
+    await tester.tap(find.text('Check password safely'));
     await tester.pumpAndSettle();
 
     expect(find.text('This password has been leaked'), findsOneWidget);
@@ -916,12 +914,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'mom@example.com');
-    await tester.tap(find.text('Verify & Monitor'));
+    await tester.tap(find.text('Verify & monitor'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('m***@example.com'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.text('Confirm Code'));
+    await tester.tap(find.text('Confirm code'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('SampleDemoBreach2024'), findsOneWidget);
@@ -998,19 +996,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('TEST MODE'), findsOneWidget);
+    expect(find.text('Test mode'), findsOneWidget);
     expect(find.text('Monitored on this phone (0/1 · Sniffy Personal)'),
         findsOneWidget);
 
     await tester.tap(find.text('account-exists@hibp-integration-tests.com'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Verify & Monitor'));
-    await tester.tap(find.text('Verify & Monitor'));
+    await tester.ensureVisible(find.text('Verify & monitor'));
+    await tester.tap(find.text('Verify & monitor'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '123456');
-    await tester.ensureVisible(find.text('Confirm Code'));
-    await tester.tap(find.text('Confirm Code'));
+    await tester.ensureVisible(find.text('Confirm code'));
+    await tester.tap(find.text('Confirm code'));
     await tester.pumpAndSettle();
 
     expect(find.text('Monitored on this phone (1/1 · Sniffy Personal)'),
@@ -1021,8 +1019,8 @@ void main() {
       find.byType(TextField),
       'multiple-breaches@hibp-integration-tests.com',
     );
-    await tester.ensureVisible(find.text('Verify & Monitor'));
-    await tester.tap(find.text('Verify & Monitor'));
+    await tester.ensureVisible(find.text('Verify & monitor'));
+    await tester.tap(find.text('Verify & monitor'));
     await tester.pumpAndSettle();
 
     expect(
@@ -1104,16 +1102,16 @@ void main() {
         find.textContaining('Caught before browser blocklists'),
         findsOneWidget,
       );
-      expect(find.text('Ask Family (“Is this safe?”)'), findsOneWidget);
+      expect(find.text('Ask family (“Is this safe?”)'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Ask Family (“Is this safe?”)'),
+        find.text('Ask family (“Is this safe?”)'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.ensureVisible(find.text('Ask Family (“Is this safe?”)'));
+      await tester.ensureVisible(find.text('Ask family (“Is this safe?”)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ask Family (“Is this safe?”)'));
+      await tester.tap(find.text('Ask family (“Is this safe?”)'));
       await tester.pumpAndSettle();
 
       expect(shareCalls, hasLength(1));
@@ -1152,12 +1150,12 @@ void main() {
     await tester.pumpWidget(const LinkSniffApp(showSplash: false));
     await tester.pumpAndSettle();
 
-    expect(find.text('Close & Stay Safe'), findsOneWidget);
+    expect(find.text('Close & stay safe'), findsOneWidget);
     expect(find.text('Local check only — stay cautious'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.text('Open Website Anyway'),
+        matching: find.text('Open website anyway'),
       ),
       findsOneWidget,
     );
@@ -1232,15 +1230,15 @@ void main() {
     );
 
     // Owner creates a short 6-character code.
-    await tester.ensureVisible(find.text('Create Short Invite Code'));
-    await tester.tap(find.text('Create Short Invite Code'));
+    await tester.ensureVisible(find.text('Create short invite code'));
+    await tester.tap(find.text('Create short invite code'));
     await tester.pumpAndSettle();
 
     expect(find.text('K7P-4M9'), findsOneWidget);
     expect(find.text('1 of 5 family members'), findsOneWidget);
     expect(lastState?.isOwner, isTrue);
 
-    await tester.tap(find.text('Share Invite Code'));
+    await tester.tap(find.text('Share invite code'));
     await tester.pumpAndSettle();
     expect(sharedCodes, ['K7P-4M9']);
 
@@ -1263,10 +1261,10 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, 'k7p-4m9');
     await tester.enterText(find.byType(TextField).at(1), 'Mom’s Phone');
-    await tester.tap(find.text('Join Family Plan'));
+    await tester.tap(find.text('Join family plan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sniffy Family Active'), findsOneWidget);
+    expect(find.text('Sniffy Family active'), findsOneWidget);
     expect(find.text('This phone: Mom’s Phone'), findsOneWidget);
     expect(lastState?.isMember, isTrue);
   });
@@ -1298,7 +1296,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Have a family code?'), findsOneWidget);
-      expect(find.text('Create Short Invite Code'), findsOneWidget);
+      expect(find.text('Create short invite code'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

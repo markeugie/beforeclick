@@ -14,7 +14,7 @@ Future<void> showPasswordLeakCheckSheet(
     useSafeArea: true,
     backgroundColor: colorScheme.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (_) => PasswordLeakCheckSheet(
       checker: checker,
@@ -112,12 +112,12 @@ class _PasswordLeakCheckSheetState extends State<PasswordLeakCheckSheet> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final safeBg = isDark ? const Color(0xFF132D1B) : const Color(0xFFE6F4EA);
-    final safeFg = isDark ? const Color(0xFF81C995) : const Color(0xFF137333);
-    final highBg = isDark ? const Color(0xFF3B1514) : const Color(0xFFFCE8E6);
-    final highFg = isDark ? const Color(0xFFF28B82) : const Color(0xFFC5221F);
+    final safeBg = isDark ? const Color(0xFF12261C) : const Color(0xFFECFDF3);
+    final safeFg = isDark ? const Color(0xFF4CC38A) : const Color(0xFF16A34A);
+    final highBg = isDark ? const Color(0xFF2E1517) : const Color(0xFFFEF2F2);
+    final highFg = isDark ? const Color(0xFFE5484D) : const Color(0xFFDC2626);
     final surfaceContainer =
-        isDark ? const Color(0xFF1E242B) : const Color(0xFFF0F4F9);
+        isDark ? const Color(0xFF1A1E28) : const Color(0xFFECEFF4);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -247,8 +247,10 @@ class _PasswordLeakCheckSheetState extends State<PasswordLeakCheckSheet> {
             const SizedBox(height: 14),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: _isChecking ? null : _runCheck,
               icon: _isChecking
@@ -256,16 +258,16 @@ class _PasswordLeakCheckSheetState extends State<PasswordLeakCheckSheet> {
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
+                        strokeWidth: 2,
                         color: colorScheme.onPrimary,
                       ),
                     )
-                  : const Icon(Icons.verified_user_outlined, size: 20),
+                  : const Icon(Icons.verified_user_outlined, size: 18),
               label: Text(
-                _isChecking ? 'Checking privately…' : 'Check Password Safely',
+                _isChecking ? 'Checking privately…' : 'Check password safely',
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -321,9 +323,10 @@ class _PasswordLeakCheckSheetState extends State<PasswordLeakCheckSheet> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Only code prefix ${_result!.hashPrefix}… was checked.',
+                      'Only code prefix ${_result!.hashPrefix}… was checked',
                       style: TextStyle(
                         fontSize: 12,
+                        fontFamily: 'monospace',
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),

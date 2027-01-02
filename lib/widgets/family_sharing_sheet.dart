@@ -19,7 +19,7 @@ Future<void> showFamilySharingSheet(
     useSafeArea: true,
     backgroundColor: colorScheme.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetContext) => FamilySharingSheet(
       service: service,
@@ -161,7 +161,7 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
         _labelController.clear();
         setState(() => _applyState(next));
       },
-      successNotice: 'You’re in! Sniffy Family is now active on this phone.',
+      successNotice: 'You’re in — Sniffy Family is now active on this phone.',
     );
   }
 
@@ -279,7 +279,7 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -318,7 +318,7 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                       'Family Sharing',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
                     ),
@@ -386,10 +386,10 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                   Icon(Icons.verified_rounded, color: colorScheme.primary, size: 22),
                   const SizedBox(width: 8),
                   Text(
-                    'Sniffy Family Active',
+                    'Sniffy Family active',
                     style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       color: colorScheme.onSurface,
                     ),
                   ),
@@ -424,11 +424,13 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           onPressed: _busy ? null : _leaveFamily,
           icon: const Icon(Icons.logout_rounded, size: 18),
@@ -478,9 +480,10 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                   invite.formattedCode,
                   style: TextStyle(
                     fontSize: 32,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: 3,
                     fontFamily: 'monospace',
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: colorScheme.onSurface,
                   ),
                 ),
@@ -488,23 +491,25 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                 Text(
                   _formatExpiry(invite.expiresAt),
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
-                    shape: const StadiumBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _busy
                       ? null
                       : () => widget.onShareInvite(invite.formattedCode),
                   icon: const Icon(Icons.ios_share_rounded, size: 18),
                   label: const Text(
-                    'Share Invite Code',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    'Share invite code',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -513,27 +518,31 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(42),
-                          shape: const StadiumBorder(),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         onPressed:
                             _busy ? null : () => _copyCode(invite.formattedCode),
                         icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: const Text('Copy Code'),
+                        label: const Text('Copy code'),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(42),
-                          shape: const StadiumBorder(),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         onPressed: _busy
                             ? null
                             : () => _createOrRegenerateInvite(regenerate: true),
                         icon: const Icon(Icons.refresh_rounded, size: 16),
-                        label: const Text('New Code'),
+                        label: const Text('New code'),
                       ),
                     ),
                   ],
@@ -562,7 +571,9 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
-                    shape: const StadiumBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _busy ? null : () => _createOrRegenerateInvite(),
                   icon: _busy
@@ -573,8 +584,8 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                         )
                       : const Icon(Icons.key_rounded, size: 18),
                   label: const Text(
-                    'Create Short Invite Code',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    'Create short invite code',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -674,7 +685,7 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                 'Have a family code?',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
                 ),
               ),
@@ -695,9 +706,10 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                 maxLength: 7,
                 style: const TextStyle(
                   fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 2.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 2,
                   fontFamily: 'monospace',
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
                 decoration: InputDecoration(
                   labelText: 'Family code',
@@ -730,7 +742,9 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
               FilledButton(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: _busy ? null : _joinFamily,
                 child: _busy
@@ -740,8 +754,8 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text(
-                        'Join Family Plan',
-                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                        'Join family plan',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                       ),
               ),
             ],
@@ -760,8 +774,8 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
               Text(
                 'Share with up to 5 family members',
                 style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
                 ),
               ),
@@ -780,26 +794,30 @@ class _FamilySharingSheetState extends State<FamilySharingSheet> {
               if (widget.canHostFamily)
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _busy ? null : () => _createOrRegenerateInvite(),
                   icon: const Icon(Icons.key_rounded, size: 18),
                   label: const Text(
-                    'Create Short Invite Code',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    'Create short invite code',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 )
               else if (widget.onUpgradeTap != null)
                 FilledButton.tonal(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: widget.onUpgradeTap,
                   child: const Text(
-                    'View Sniffy Family Plan',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    'View Sniffy Family plan',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 ),
             ],

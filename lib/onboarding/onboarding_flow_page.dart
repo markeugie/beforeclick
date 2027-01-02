@@ -327,28 +327,28 @@ class _OnboardingPalette {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (isDark) {
       return const _OnboardingPalette(
-        surfaceContainer: Color(0xFF1E242B),
-        cardSurface: Color(0xFF14181D),
-        safeBg: Color(0xFF132D1B),
-        safeFg: Color(0xFF81C995),
-        cautionBg: Color(0xFF33260F),
-        cautionFg: Color(0xFFFDD663),
-        highBg: Color(0xFF3B1514),
-        highFg: Color(0xFFF28B82),
-        tipBg: Color(0xFF192434),
+        surfaceContainer: Color(0xFF1A1E28),
+        cardSurface: Color(0xFF11141C),
+        safeBg: Color(0xFF12261C),
+        safeFg: Color(0xFF4CC38A),
+        cautionBg: Color(0xFF2B2110),
+        cautionFg: Color(0xFFE5A93B),
+        highBg: Color(0xFF2E1517),
+        highFg: Color(0xFFE5484D),
+        tipBg: Color(0xFF1A1E28),
         tipAccent: Color(0xFF8AB4F8),
       );
     }
     return const _OnboardingPalette(
-      surfaceContainer: Color(0xFFF0F4F9),
+      surfaceContainer: Color(0xFFECEFF4),
       cardSurface: Color(0xFFFFFFFF),
-      safeBg: Color(0xFFE6F4EA),
-      safeFg: Color(0xFF137333),
-      cautionBg: Color(0xFFFEF7E0),
-      cautionFg: Color(0xFFB06000),
-      highBg: Color(0xFFFCE8E6),
-      highFg: Color(0xFFC5221F),
-      tipBg: Color(0xFFE8F0FE),
+      safeBg: Color(0xFFECFDF3),
+      safeFg: Color(0xFF16A34A),
+      cautionBg: Color(0xFFFEF7E6),
+      cautionFg: Color(0xFFB45309),
+      highBg: Color(0xFFFEF2F2),
+      highFg: Color(0xFFDC2626),
+      tipBg: Color(0xFFECEFF4),
       tipAccent: Color(0xFF0B57D0),
     );
   }
@@ -376,110 +376,61 @@ class _MeetSniffyStep extends StatelessWidget {
             child: ListView(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: palette.tipBg,
-                    borderRadius: BorderRadius.circular(26),
+                    color: palette.cardSurface,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: colorScheme.outlineVariant),
                   ),
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(18),
-                                child: SizedBox(
-                                  width: 84,
-                                  height: 84,
-                                  child: Image.asset(
-                                    OnboardingFlowPage.sniffyHeroAsset,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => Image.asset(
-                                      'assets/icon/linksniff_icon.png',
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: SizedBox(
+                              width: 84,
+                              height: 84,
+                              child: Image.asset(
+                                OnboardingFlowPage.sniffyHeroAsset,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Image.asset(
+                                  'assets/icon/linksniff_icon.png',
+                                  fit: BoxFit.cover,
                                 ),
                               ),
-                              Positioned(
-                                right: -6,
-                                bottom: -6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: palette.cardSurface,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: colorScheme.primary
-                                          .withValues(alpha: 0.25),
-                                      width: 1.5,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.08),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    Icons.saved_search_rounded,
-                                    size: 18,
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 3,
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: palette.cardSurface,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: colorScheme.primary
-                                          .withValues(alpha: 0.25),
+                                    color: palette.surfaceContainer,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'Meet Sniffy',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: colorScheme.primary,
                                     ),
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.pets_rounded,
-                                        size: 14,
-                                        color: colorScheme.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Meet Sniffy',
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: colorScheme.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 8),
                                 Text(
-                                  'Your calm scam-sniffing sidekick — not a bulky VPN.',
+                                  'Your calm scam-sniffing sidekick — not a bulky VPN',
                                   style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.3,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.35,
                                     color: colorScheme.onSurface,
                                   ),
                                 ),
@@ -492,12 +443,12 @@ class _MeetSniffyStep extends StatelessWidget {
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        alignment: WrapAlignment.center,
+                        alignment: WrapAlignment.start,
                         children: [
                           _FeaturePill(
                             palette: palette,
                             icon: Icons.medical_services_outlined,
-                            label: 'Digital First-Aid Kit',
+                            label: 'Digital first-aid kit',
                           ),
                           _FeaturePill(
                             palette: palette,
@@ -507,34 +458,33 @@ class _MeetSniffyStep extends StatelessWidget {
                           _FeaturePill(
                             palette: palette,
                             icon: Icons.security_rounded,
-                            label: 'Breach & Safety Tools',
+                            label: 'Breach & safety tools',
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 Text(
-                  'Even Chrome & Safari miss brand-new text scams.',
+                  'Even Chrome & Safari miss brand-new text scams',
                   style: TextStyle(
                     fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    height: 1.18,
-                    letterSpacing: -0.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
                     color: colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text(
                   'Scammers spin up fake AusPost, Linkt, and bank links faster than browser blocklists catch up. Give yourself — and your family — a calm way to check before you tap.',
                   style: TextStyle(
-                    fontSize: 15.5,
+                    fontSize: 15,
                     height: 1.45,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 _PrivacyTrustStrip(palette: palette),
               ],
             ),
@@ -542,15 +492,17 @@ class _MeetSniffyStep extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton(
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: const StadiumBorder(),
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: onNext,
             child: const Text(
-              'See What Browsers Miss',
+              'See what browsers miss',
               style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -575,25 +527,24 @@ class _FeaturePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colorScheme.outlineVariant),
+        color: palette.surfaceContainer,
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: colorScheme.primary),
-          const SizedBox(width: 6),
+          Icon(icon, size: 16, color: colorScheme.onSurfaceVariant),
+          const SizedBox(width: 8),
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
                 color: colorScheme.onSurface,
               ),
             ),
@@ -615,23 +566,23 @@ class _PrivacyTrustStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: palette.safeBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.safeFg.withValues(alpha: 0.32)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.safeFg.withValues(alpha: 0.24)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(Icons.verified_user_rounded, size: 20, color: palette.safeFg),
-          const SizedBox(width: 10),
+          Icon(Icons.verified_user_outlined, size: 18, color: palette.safeFg),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               'No VPN · No SMS reading · No account required',
               style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
                 height: 1.35,
                 color: colorScheme.onSurface,
               ),
@@ -675,20 +626,19 @@ class _InstantDemoStep extends StatelessWidget {
             child: ListView(
               children: [
                 Text(
-                  'Watch Sniffy catch what browsers miss.',
+                  'Watch Sniffy catch what browsers miss',
                   style: TextStyle(
                     fontSize: 26,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                     height: 1.2,
-                    letterSpacing: -0.4,
                     color: colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text(
                   'Brand-new SMS scams often look clean to browser blocklists for hours. Tap below to watch Sniffy inspect a pretend AusPost text before you open it.',
                   style: TextStyle(
-                    fontSize: 15.5,
+                    fontSize: 15,
                     height: 1.45,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -698,7 +648,7 @@ class _InstantDemoStep extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: palette.surfaceContainer,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: colorScheme.outlineVariant),
                   ),
                   child: Column(
@@ -708,28 +658,28 @@ class _InstantDemoStep extends StatelessWidget {
                         children: [
                           Icon(
                             Icons.sms_outlined,
-                            size: 18,
-                            color: colorScheme.primary,
+                            size: 16,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Pretend scam text (safe demo)',
                               style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: colorScheme.primary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: palette.cardSurface,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: colorScheme.outlineVariant),
                         ),
                         child: Text(
@@ -762,11 +712,11 @@ class _InstantDemoStep extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Container(
-                                    margin: const EdgeInsets.only(bottom: 10),
+                                    margin: const EdgeInsets.only(bottom: 12),
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color: palette.surfaceContainer,
-                                      borderRadius: BorderRadius.circular(16),
+                                      borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                         color: colorScheme.outlineVariant,
                                       ),
@@ -775,39 +725,45 @@ class _InstantDemoStep extends StatelessWidget {
                                       children: [
                                         Row(
                                           children: [
-                                            Icon(
-                                              Icons.schedule_rounded,
-                                              size: 18,
-                                              color: palette.cautionFg,
+                                            Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: BoxDecoration(
+                                                color: palette.cautionFg,
+                                                shape: BoxShape.circle,
+                                              ),
                                             ),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                'Browser blocklists: Too new to flag yet',
+                                                'Browser blocklists: too new to flag yet',
                                                 style: TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w400,
                                                   color: colorScheme.onSurfaceVariant,
                                                 ),
                                               ),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: 8),
                                         Row(
                                           children: [
-                                            Icon(
-                                              Icons.shield_rounded,
-                                              size: 18,
-                                              color: palette.highFg,
+                                            Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: BoxDecoration(
+                                                color: palette.highFg,
+                                                shape: BoxShape.circle,
+                                              ),
                                             ),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                'Sniffy: Caught fake AusPost before you opened it',
+                                                'Sniffy: caught fake AusPost before you opened it',
                                                 style: TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
                                                   color: palette.highFg,
                                                 ),
                                               ),
@@ -833,31 +789,35 @@ class _InstantDemoStep extends StatelessWidget {
           if (!hasScannedDemo)
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: isScanningDemo ? null : onRunDemo,
-              icon: const Icon(Icons.pets_rounded, size: 20),
+              icon: const Icon(Icons.pets_rounded, size: 18),
               label: Text(
-                isScanningDemo ? 'Sniffing link…' : 'Sniff This Fake Text',
+                isScanningDemo ? 'Sniffing link…' : 'Sniff this fake text',
                 style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             )
           else
             FilledButton(
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: onContinue,
               child: const Text(
-                'Protect My Family',
+                'Protect my family',
                 style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -878,10 +838,10 @@ class _ScanningSampleIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
@@ -890,29 +850,29 @@ class _ScanningSampleIndicator extends StatelessWidget {
           Row(
             children: [
               SizedBox(
-                width: 22,
-                height: 22,
+                width: 20,
+                height: 20,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
+                  strokeWidth: 2,
                   color: colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Sniffy is checking this link...',
+                  'Sniffy is checking this link…',
                   style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
                     color: colorScheme.onSurface,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(4),
             child: const LinearProgressIndicator(minHeight: 4),
           ),
         ],
@@ -935,43 +895,46 @@ class _SniffyDemoVerdictCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.cardSurface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.highFg.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.highFg.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: palette.highBg,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.gpp_bad_rounded,
-                  color: palette.highFg,
-                  size: 28,
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: palette.highFg,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Sniffy caught a scam!',
+                        'Sniffy caught a scam',
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                           color: palette.highFg,
                         ),
                       ),
                       Text(
-                        'Simulated AusPost demo link',
+                        'auspost-parcel-redelivery.example',
                         style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          fontFamily: 'monospace',
                           color: palette.highFg,
                         ),
                       ),
@@ -981,12 +944,12 @@ class _SniffyDemoVerdictCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             'This sample link mimics an Australia Post parcel redelivery scam registered 2 days ago. When a real text arrives, Sniffy flags it just like this before you tap.',
             style: TextStyle(
               fontSize: 14,
-              height: 1.4,
+              height: 1.45,
               color: colorScheme.onSurface,
             ),
           ),
@@ -1033,198 +996,167 @@ class _PaywallStep extends StatelessWidget {
     final isBusy = isPurchasing || isRestoring;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 14),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ListView(
-              children: [
-                if (limitNotice != null) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.tipBg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: palette.tipAccent,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            limitNotice!,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.tipBg,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.medical_services_outlined,
-                          size: 16,
-                          color: palette.tipAccent,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Digital First-Aid Kit',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (limitNotice != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 16,
                             color: palette.tipAccent,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              limitNotice!,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Text(
+                    'Stop getting “Is this safe?” texts',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      color: colorScheme.onSurface,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Stop getting “Is this safe?” texts.',
-                  style: TextStyle(
-                    fontSize: 25.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                    letterSpacing: -0.4,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Give Mom, Dad, and your whole family one calm button to check brand-new scams before they tap — less than A\$7 per person/year on Family.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.42,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _PrivacyTrustStrip(palette: palette),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceContainer,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 4),
+                  Row(
                     children: [
-                      Text(
-                        'Both Pro plans include:',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: colorScheme.onSurface,
-                        ),
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 15,
+                        color: palette.safeFg,
                       ),
-                      const SizedBox(height: 8),
-                      for (final item in [
-                        'Unlimited deep scam scans & redirect checks',
-                        'Instant SMS, email & QR link checks',
-                        if (showBreachAlerts)
-                          'Weekly Breach Alerts (email push notifications)',
-                        'Australian scam & first-aid guides',
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 17,
-                                color: palette.safeFg,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  item,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ],
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'No VPN · No SMS reading · No account required',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                _PlanCard(
-                  palette: palette,
-                  title: 'Sniffy Family',
-                  price: familyPrice,
-                  subtitle: showBreachAlerts
-                      ? 'Up to 5 family members · 5 emails monitored'
-                      : 'Up to 5 family members · Unlimited deep scans',
-                  badge: 'BEST VALUE',
-                  selected: selectedPlan == SubscriptionPlan.family,
-                  onTap: isBusy
-                      ? () {}
-                      : () => onSelectPlan(SubscriptionPlan.family),
-                ),
-                const SizedBox(height: 12),
-                _PlanCard(
-                  palette: palette,
-                  title: 'Sniffy Personal',
-                  price: personalPrice,
-                  subtitle: showBreachAlerts
-                      ? 'For 1 person · 1 email monitored'
-                      : 'For 1 person · Unlimited deep scans',
-                  selected: selectedPlan == SubscriptionPlan.personal,
-                  onTap: isBusy
-                      ? () {}
-                      : () => onSelectPlan(SubscriptionPlan.personal),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Both Pro plans include',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final item in [
+                    'Unlimited deep scam scans & redirect checks',
+                    'Instant SMS, email & QR link checks',
+                    if (showBreachAlerts)
+                      'Weekly Breach Alerts (email push notifications)',
+                    'Australian scam & first-aid guides',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: palette.safeFg,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.28,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  _PlanCard(
+                    palette: palette,
+                    title: 'Sniffy Family',
+                    price: familyPrice,
+                    highlightNote: 'Less than A\$7 per person/year',
+                    subtitle: showBreachAlerts
+                        ? 'Up to 5 phones · 5 emails monitored'
+                        : 'Up to 5 phones · Unlimited deep scans',
+                    badge: 'Best value',
+                    featured: true,
+                    selected: selectedPlan == SubscriptionPlan.family,
+                    onTap: isBusy
+                        ? () {}
+                        : () => onSelectPlan(SubscriptionPlan.family),
+                  ),
+                  const SizedBox(height: 8),
+                  _PlanCard(
+                    palette: palette,
+                    title: 'Sniffy Personal',
+                    price: personalPrice,
+                    subtitle: showBreachAlerts
+                        ? '1 phone · 1 email monitored'
+                        : '1 phone · Unlimited deep scans',
+                    selected: selectedPlan == SubscriptionPlan.personal,
+                    onTap: isBusy
+                        ? () {}
+                        : () => onSelectPlan(SubscriptionPlan.personal),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           FilledButton(
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: const StadiumBorder(),
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: isBusy ? null : onStartTrial,
             child: isPurchasing
                 ? SizedBox(
-                    width: 22,
-                    height: 22,
+                    width: 20,
+                    height: 20,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
+                      strokeWidth: 2,
                       color: colorScheme.onPrimary,
                     ),
                   )
@@ -1232,65 +1164,74 @@ class _PaywallStep extends StatelessWidget {
                     selectedPlan == SubscriptionPlan.family
                         ? 'Get Sniffy Family — $familyPrice'
                         : 'Get Sniffy Personal — $personalPrice',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
           ),
           const SizedBox(height: 6),
           Text(
             selectedPlan == SubscriptionPlan.family
-                ? 'Billed yearly. Share with up to 5 family members. Cancel anytime.'
-                : 'Billed yearly. Cancel anytime in Settings.',
+                ? 'Billed yearly · Up to 5 phones · Cancel anytime'
+                : 'Billed yearly · Cancel anytime in Settings',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 11.5,
               color: colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           TextButton(
             style: TextButton.styleFrom(
               foregroundColor: colorScheme.onSurfaceVariant,
-              minimumSize: const Size.fromHeight(44),
+              minimumSize: const Size.fromHeight(32),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             onPressed: isBusy ? null : onContinueFree,
             child: const Text(
               'Continue with Free Plan (5 sniffs/mo)',
               style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          if (onRestorePurchases != null)
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.onSurfaceVariant,
-                minimumSize: const Size.fromHeight(36),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: isBusy ? null : onRestorePurchases,
-              child: Text(
-                isRestoring ? 'Restoring Purchases…' : 'Restore Purchases',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          const SizedBox(height: 2),
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
+            spacing: 2,
             children: [
+              if (onRestorePurchases != null) ...[
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: colorScheme.onSurfaceVariant,
+                    minimumSize: const Size(0, 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: isBusy ? null : onRestorePurchases,
+                  child: Text(
+                    isRestoring ? 'Restoring…' : 'Restore',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ),
+                Text(
+                  '·',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: colorScheme.onSurfaceVariant,
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () => launchUrl(
@@ -1299,21 +1240,21 @@ class _PaywallStep extends StatelessWidget {
                 ),
                 child: const Text(
                   'Privacy Policy',
-                  style: TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 11.5),
                 ),
               ),
               Text(
                 '·',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
               TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: colorScheme.onSurfaceVariant,
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () => launchUrl(
@@ -1322,7 +1263,7 @@ class _PaywallStep extends StatelessWidget {
                 ),
                 child: const Text(
                   'Terms of Use',
-                  style: TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 11.5),
                 ),
               ),
             ],
@@ -1338,8 +1279,10 @@ class _PlanCard extends StatelessWidget {
     required this.palette,
     required this.title,
     required this.price,
+    this.highlightNote,
     required this.subtitle,
     this.badge,
+    this.featured = false,
     required this.selected,
     required this.onTap,
   });
@@ -1347,113 +1290,143 @@ class _PlanCard extends StatelessWidget {
   final _OnboardingPalette palette;
   final String title;
   final String price;
+  final String? highlightNote;
   final String subtitle;
   final String? badge;
+  final bool featured;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedBg = colorScheme.primary.withValues(
+      alpha: isDark ? 0.12 : 0.05,
+    );
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: selected ? palette.tipBg : palette.surfaceContainer,
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
+    return Material(
+      color: selected
+          ? (featured ? selectedBg : palette.cardSurface)
+          : (featured ? palette.cardSurface : palette.surfaceContainer),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: featured ? 12 : 10,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   color: selected
                       ? colorScheme.primary
-                      : colorScheme.outlineVariant,
-                  width: selected ? 2 : 1,
+                      : colorScheme.onSurfaceVariant,
+                  size: 20,
                 ),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Icon(
-                      selected
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      color: selected
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: colorScheme.onSurface,
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: featured ? 16 : 15,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              badge!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                height: 1,
+                                color: colorScheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 2,
+                      children: [
                         Text(
                           price,
                           style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                            fontSize: featured ? 18 : 16,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                             color: selected
                                 ? colorScheme.primary
                                 : colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colorScheme.onSurfaceVariant,
+                        if (highlightNote != null)
+                          Text(
+                            highlightNote!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: colorScheme.primary,
+                            ),
                           ),
-                        ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (badge != null)
-          Positioned(
-            top: -10,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorScheme.primary,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                badge!,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                  color: colorScheme.onPrimary,
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }

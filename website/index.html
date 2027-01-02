@@ -11,40 +11,50 @@
   <link rel="icon" type="image/png" href="assets/linksniff_icon.png" />
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f0f4f9;
+      --bg: #f5f7fa;
+      --surface: #eceff4;
       --card: #ffffff;
-      --ink: #1f1f1f;
-      --ink-muted: #444746;
-      --border: #dde3ea;
+      --ink: #111827;
+      --ink-muted: #4b5565;
+      --ink-subtle: #6b7487;
+      --border: rgba(17, 24, 39, 0.08);
       --primary: #0b57d0;
       --on-primary: #ffffff;
-      --tip-bg: #e8f0fe;
-      --safe-bg: #e6f4ea;
-      --safe-fg: #137333;
-      --high-bg: #fce8e6;
-      --high-fg: #c5221f;
+      --tip-bg: #eceff4;
+      --safe-bg: #ecfdf3;
+      --safe-fg: #16a34a;
+      --caution-bg: #fef7e6;
+      --caution-fg: #b45309;
+      --high-bg: #fef2f2;
+      --high-fg: #dc2626;
       --phone-bezel: #181c21;
-      --shadow: 0 20px 45px rgba(11, 87, 208, 0.12);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #101418;
-        --surface: #1e242b;
-        --card: #14181d;
-        --ink: #e8eaed;
-        --ink-muted: #aab2bc;
-        --border: #2d353f;
+        --bg: #0b0d14;
+        --surface: #1a1e28;
+        --card: #11141c;
+        --ink: #eef0f5;
+        --ink-muted: #a3a9b8;
+        --ink-subtle: #7a8296;
+        --border: rgba(238, 240, 245, 0.08);
         --primary: #8ab4f8;
         --on-primary: #062e6f;
-        --tip-bg: #192434;
-        --safe-bg: #132d1b;
-        --safe-fg: #81c995;
-        --high-bg: #3b1514;
-        --high-fg: #f28b82;
+        --tip-bg: #1a1e28;
+        --safe-bg: #12261c;
+        --safe-fg: #4cc38a;
+        --caution-bg: #2b2110;
+        --caution-fg: #e5a93b;
+        --high-bg: #2e1517;
+        --high-fg: #e5484d;
         --phone-bezel: #07090c;
-        --shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+        --shadow: none;
+        --shadow-sm: none;
       }
     }
 
@@ -69,7 +79,7 @@
     .container {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 0 20px;
+      padding: 0 24px;
     }
 
     /* Header */
@@ -77,7 +87,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
@@ -94,65 +104,75 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       text-decoration: none;
       color: var(--ink);
-      font-weight: 700;
-      font-size: 1.125rem;
-      letter-spacing: -0.02em;
+      font-weight: 600;
+      font-size: 1.0625rem;
     }
 
     .brand img {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
       display: block;
+      border: 1px solid var(--border);
     }
 
     .nav-cta {
       display: inline-flex;
       align-items: center;
-      padding: 8px 16px;
-      border-radius: 999px;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 10px;
       background: var(--primary);
       color: var(--on-primary);
       text-decoration: none;
-      font-weight: 600;
-      font-size: 0.9rem;
+      font-weight: 500;
+      font-size: 0.875rem;
+      transition: opacity 0.15s var(--ease);
+    }
+
+    .nav-cta:hover {
+      opacity: 0.9;
     }
 
     /* Hero */
     .hero {
-      padding: 48px 0 36px;
+      padding: 64px 0 40px;
       text-align: center;
     }
 
     .hero-icon {
-      width: 96px;
-      height: 96px;
-      border-radius: 24px;
+      width: 88px;
+      height: 88px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
       box-shadow: var(--shadow);
-      margin-bottom: 20px;
+      margin-bottom: 24px;
     }
 
     .hero h1 {
-      font-size: clamp(2rem, 6vw, 3.35rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
+      font-size: clamp(2.1rem, 5.5vw, 3.25rem);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
       max-width: 720px;
       margin: 0 auto 16px;
-      background: linear-gradient(120deg, #1a73e8, #6366f1);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      color: var(--ink);
     }
 
     .hero p {
-      font-size: clamp(1rem, 2.5vw, 1.2rem);
+      font-size: clamp(1rem, 2.2vw, 1.125rem);
       color: var(--ink-muted);
       max-width: 560px;
       margin: 0 auto 28px;
+      line-height: 1.55;
+    }
+
+    .hero p strong {
+      font-weight: 500;
+      color: var(--ink);
     }
 
     /* Store Badges */
@@ -167,24 +187,25 @@
       display: inline-flex;
       align-items: center;
       gap: 12px;
-      padding: 12px 22px;
-      border-radius: 14px;
-      background: #111418;
-      color: #ffffff;
+      height: 48px;
+      padding: 0 20px;
+      border-radius: 12px;
+      background: var(--ink);
+      color: var(--card);
       text-decoration: none;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      min-width: 192px;
-      transition: transform 0.15s ease, opacity 0.15s ease;
+      border: 1px solid var(--border);
+      min-width: 196px;
+      transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
     }
 
     .store-btn:hover {
-      transform: translateY(-2px);
-      opacity: 0.94;
+      opacity: 0.92;
+      transform: translateY(-1px);
     }
 
     .store-btn svg {
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
       flex-shrink: 0;
     }
 
@@ -195,25 +216,25 @@
 
     .store-btn .small {
       display: block;
-      font-size: 0.7rem;
-      opacity: 0.8;
+      font-size: 0.6875rem;
+      opacity: 0.78;
     }
 
     .store-btn .large {
       display: block;
-      font-size: 1rem;
-      font-weight: 700;
+      font-size: 0.9375rem;
+      font-weight: 600;
     }
 
     .store-note {
       margin-top: 12px;
-      font-size: 0.82rem;
-      color: var(--ink-muted);
+      font-size: 0.8125rem;
+      color: var(--ink-subtle);
     }
 
     /* Screens Section */
     .section {
-      padding: 40px 0 56px;
+      padding: 40px 0 64px;
     }
 
     .section-header {
@@ -222,15 +243,15 @@
     }
 
     .section-header h2 {
-      font-size: clamp(1.5rem, 4vw, 2.2rem);
-      font-weight: 750;
-      letter-spacing: -0.025em;
+      font-size: clamp(1.5rem, 3.5vw, 2rem);
+      font-weight: 500;
       margin-bottom: 8px;
+      color: var(--ink);
     }
 
     .section-header p {
       color: var(--ink-muted);
-      font-size: 1rem;
+      font-size: 0.9375rem;
       max-width: 560px;
       margin: 0 auto;
     }
@@ -239,8 +260,8 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
-      padding: 4px 20px 12px;
-      margin: 0 -20px 18px;
+      padding: 4px 24px 12px;
+      margin: 0 -24px 20px;
       justify-content: safe center;
       scrollbar-width: none;
     }
@@ -252,14 +273,20 @@
     .tab-btn {
       flex: 0 0 auto;
       border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.88rem;
-      font-weight: 600;
+      background: var(--card);
+      color: var(--ink-muted);
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease);
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+      background: var(--surface);
     }
 
     .tab-btn.active {
@@ -273,13 +300,13 @@
       gap: 20px;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
-      padding: 8px 20px 24px;
-      margin: 0 -20px;
+      padding: 8px 24px 24px;
+      margin: 0 -24px;
       scrollbar-width: thin;
     }
 
     .screen-card {
-      flex: 0 0 min(86vw, 310px);
+      flex: 0 0 min(86vw, 312px);
       scroll-snap-align: center;
       display: flex;
       flex-direction: column;
@@ -288,9 +315,9 @@
     }
 
     .screen-label {
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: var(--ink);
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--ink-muted);
       text-align: center;
     }
 
@@ -298,8 +325,8 @@
       width: 100%;
       height: 580px;
       background: var(--bg);
-      border: 10px solid var(--phone-bezel);
-      border-radius: 40px;
+      border: 8px solid var(--phone-bezel);
+      border-radius: 36px;
       box-shadow: var(--shadow);
       overflow: hidden;
       display: flex;
@@ -311,18 +338,18 @@
       width: 96px;
       height: 20px;
       background: var(--phone-bezel);
-      border-radius: 0 0 14px 14px;
+      border-radius: 0 0 12px 12px;
       margin: 0 auto;
       flex-shrink: 0;
     }
 
     .phone-body {
       flex: 1;
-      padding: 14px 14px 16px;
+      padding: 16px 12px 16px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
       scrollbar-width: none;
     }
 
@@ -347,22 +374,16 @@
     }
 
     .splash-icon {
-      width: 82px;
-      height: 82px;
-      border-radius: 22px;
-      box-shadow: var(--shadow);
-      animation: pulse 2.2s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(0.96); }
-      50% { transform: scale(1.03); }
+      width: 80px;
+      height: 80px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
     }
 
     .splash-title {
       font-size: 1.5rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
+      font-weight: 500;
     }
 
     .splash-bottom {
@@ -370,33 +391,27 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
 
     .progress-bar {
-      width: 110px;
+      width: 112px;
       height: 4px;
       background: var(--border);
-      border-radius: 999px;
+      border-radius: 4px;
       overflow: hidden;
     }
 
     .progress-bar span {
       display: block;
-      width: 55%;
+      width: 68%;
       height: 100%;
       background: var(--primary);
-      border-radius: 999px;
-      animation: slide 1.6s ease-in-out infinite;
-    }
-
-    @keyframes slide {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(200%); }
+      border-radius: 4px;
     }
 
     .watchdog-msg {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--ink-muted);
       min-height: 20px;
     }
@@ -404,14 +419,14 @@
     /* Common Phone UI bits */
     .p-steps {
       display: flex;
-      gap: 5px;
+      gap: 4px;
       padding: 0 24px 4px;
     }
 
     .p-steps span {
       flex: 1;
-      height: 3.5px;
-      border-radius: 999px;
+      height: 4px;
+      border-radius: 4px;
       background: var(--border);
     }
 
@@ -420,52 +435,52 @@
     }
 
     .p-h1 {
-      font-size: 1.25rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
+      font-size: 1.2rem;
+      font-weight: 500;
+      line-height: 1.22;
+      color: var(--ink);
     }
 
     .p-sub {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--ink-muted);
-      line-height: 1.38;
+      line-height: 1.4;
     }
 
     .p-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 12px;
       padding: 12px;
     }
 
     .p-card-white {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 16px;
       padding: 12px;
     }
 
     .p-input {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 9px 10px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      margin-top: 6px;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      font-weight: 400;
+      margin-top: 8px;
       word-break: break-all;
     }
 
     .p-btn {
       width: 100%;
       border: none;
-      border-radius: 999px;
+      border-radius: 10px;
       background: var(--primary);
       color: var(--on-primary);
       padding: 12px 14px;
-      font-size: 0.86rem;
-      font-weight: 700;
+      font-size: 0.84rem;
+      font-weight: 500;
       text-align: center;
       margin-top: auto;
     }
@@ -473,32 +488,48 @@
     .p-btn-outline {
       width: 100%;
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: 10px;
       background: transparent;
       color: var(--ink);
-      padding: 9px 12px;
-      font-size: 0.78rem;
-      font-weight: 600;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      font-weight: 500;
       text-align: center;
     }
 
     .verdict-high {
       background: var(--high-bg);
       color: var(--high-fg);
-      border-radius: 14px;
+      border-radius: 8px;
       padding: 10px 12px;
     }
 
     .verdict-high .badge {
-      font-size: 0.62rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
+      font-size: 0.65rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .verdict-high .headline {
-      font-size: 0.96rem;
-      font-weight: 800;
+      font-size: 0.92rem;
+      font-weight: 600;
       margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .mono-host {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 500;
     }
 
     .scan-box {
@@ -610,16 +641,18 @@
 
     .mini-pill {
       background: var(--card);
-      border-radius: 999px;
-      padding: 5px 10px;
+      border-radius: 8px;
+      padding: 6px 10px;
       font-size: 0.7rem;
-      font-weight: 600;
+      font-weight: 500;
+      border: 1px solid var(--border);
     }
 
     .toggle-card {
       background: var(--safe-bg);
-      border-radius: 14px;
-      padding: 9px 10px;
+      border: 1px solid color-mix(in srgb, var(--safe-fg) 24%, transparent);
+      border-radius: 12px;
+      padding: 8px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -628,6 +661,7 @@
 
     .toggle-card strong {
       font-size: 0.74rem;
+      font-weight: 600;
       display: block;
     }
 
@@ -661,50 +695,50 @@
     .tools-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      gap: 8px;
       margin-top: 8px;
     }
 
     .tool-tile {
       background: var(--card);
-      border-radius: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
       padding: 8px 4px;
       text-align: center;
       font-size: 0.62rem;
-      font-weight: 600;
-      line-height: 1.2;
+      font-weight: 500;
+      line-height: 1.25;
     }
 
     /* Paywall */
     .plan-card {
-      border: 1.5px solid var(--border);
+      border: 1px solid var(--border);
       background: var(--surface);
-      border-radius: 15px;
+      border-radius: 12px;
       padding: 12px;
       position: relative;
     }
 
     .plan-card.selected {
-      background: var(--tip-bg);
+      background: var(--card);
       border-color: var(--primary);
+      border-width: 1.5px;
     }
 
     .plan-badge {
-      position: absolute;
-      top: -9px;
-      right: 12px;
-      background: var(--primary);
-      color: var(--on-primary);
-      font-size: 0.58rem;
-      font-weight: 800;
-      padding: 3px 8px;
-      border-radius: 999px;
-      letter-spacing: 0.04em;
+      display: inline-block;
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+      font-size: 0.62rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
     }
 
     .plan-title {
       font-size: 0.82rem;
-      font-weight: 700;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .plan-sub {
@@ -722,20 +756,23 @@
     }
 
     .feature-card {
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 22px;
+      border-radius: 16px;
+      padding: 24px;
     }
 
     .feature-card h3 {
-      font-size: 1.05rem;
-      margin-bottom: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--ink);
     }
 
     .feature-card p {
       color: var(--ink-muted);
-      font-size: 0.94rem;
+      font-size: 0.9375rem;
+      line-height: 1.55;
     }
 
     /* Footer */
@@ -823,13 +860,13 @@
               <div class="notch"></div>
               <div class="phone-body splash-body">
                 <div class="splash-center">
-                  <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:var(--tip-bg);border:1px solid var(--border);font-size:0.68rem;font-weight:800;color:var(--primary);">
+                  <div style="display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--border);font-size:0.68rem;font-weight:500;color:var(--primary);">
                     Meet Sniffy
                   </div>
                   <img class="splash-icon" src="assets/linksniff_icon.png" alt="LinkSniff splash icon" />
                   <div class="splash-title">LinkSniff</div>
                   <div style="font-size:0.72rem;color:var(--ink-muted);max-width:210px;margin-top:4px;line-height:1.35;">
-                    Your calm scam-sniffing sidekick — not a bulky VPN.
+                    Your calm scam-sniffing sidekick — not a bulky VPN
                   </div>
                 </div>
                 <div class="splash-bottom">
@@ -852,32 +889,33 @@
                   <span class="on"></span>
                   <span></span>
                 </div>
-                <div class="p-h1">Watch Sniffy catch what browsers miss.</div>
+                <div class="p-h1">Watch Sniffy catch what browsers miss</div>
                 <div class="p-card">
-                  <div style="font-size:0.68rem;color:var(--primary);font-weight:700;">Pretend scam text (safe demo)</div>
-                  <div class="p-input" style="font-family:inherit;font-size:0.72rem;line-height:1.35;">“AusPost: Your parcel is on hold. Pay $2.99 redelivery fee at ausposthub.click/Audtlok”</div>
+                  <div style="font-size:0.68rem;color:var(--ink-muted);font-weight:500;">Pretend scam text (safe demo)</div>
+                  <div class="p-input" style="font-size:0.72rem;line-height:1.4;">“AusPost: Your parcel is on hold. Pay $2.99 redelivery fee at <span class="mono-host">ausposthub.click/Audtlok</span>”</div>
                 </div>
-                <div class="p-card" style="display:flex;flex-direction:column;gap:5px;padding:9px 11px;">
-                  <div style="font-size:0.7rem;color:var(--ink-muted);font-weight:600;">⏳ Browser blocklists: Too new to flag yet</div>
-                  <div style="font-size:0.7rem;color:var(--high-fg);font-weight:700;">🛡 Sniffy: Caught fake AusPost before you opened it</div>
+                <div class="p-card" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;">
+                  <div style="font-size:0.7rem;color:var(--ink-muted);font-weight:400;display:flex;align-items:center;gap:8px;"><span class="status-dot" style="background:var(--caution-fg);"></span><span>Browser blocklists: too new to flag yet</span></div>
+                  <div style="font-size:0.7rem;color:var(--high-fg);font-weight:500;display:flex;align-items:center;gap:8px;"><span class="status-dot" style="background:var(--high-fg);"></span><span>Sniffy: caught fake AusPost before you opened it</span></div>
                 </div>
                 <div class="p-card-white">
                   <div class="verdict-high">
-                    <div class="badge">HIGH RISK</div>
-                    <div class="headline">Sniffy caught a scam!</div>
+                    <div class="badge"><span class="status-dot" style="background:var(--high-fg);"></span><span>High risk</span></div>
+                    <div class="headline">Sniffy caught a scam</div>
+                    <div class="mono-host" style="margin-top:2px;">ausposthub.click</div>
                   </div>
-                  <div style="font-size:0.68rem;background:#fef7e0;color:#8a4d00;border-radius:10px;padding:6px 8px;margin-top:6px;font-weight:600;">
-                    ⚡ Caught before browser blocklists — spotted warning signs early.
+                  <div style="font-size:0.68rem;background:var(--caution-bg);color:var(--caution-fg);border-radius:8px;padding:6px 8px;margin-top:8px;font-weight:500;">
+                    Caught before browser blocklists — spotted warning signs early
                   </div>
-                  <ul class="bullets" style="margin-top:7px;">
-                    <li><span>•</span><span>Pretends to be Australia Post (real site is auspost.com.au)</span></li>
-                    <li><span>•</span><span>High-risk .click domain used in parcel scams</span></li>
+                  <ul class="bullets" style="margin-top:8px;">
+                    <li><span>•</span><span>Pretends to be Australia Post (real site is <span class="mono-host">auspost.com.au</span>)</span></li>
+                    <li><span>•</span><span>High-risk <span class="mono-host">.click</span> domain used in parcel scams</span></li>
                   </ul>
-                  <div style="font-size:0.7rem;font-weight:600;text-align:center;background:var(--surface);border-radius:999px;padding:7px;margin-top:6px;">
-                    Ask Family (“Is this safe?”)
+                  <div style="font-size:0.7rem;font-weight:500;text-align:center;background:var(--surface);border-radius:8px;padding:8px;margin-top:8px;">
+                    Ask family (“Is this safe?”)
                   </div>
                 </div>
-                <div class="p-btn">Protect My Family</div>
+                <div class="p-btn">Protect my family</div>
               </div>
             </div>
             <div class="screen-label">2. Browser vs Sniffy Demo</div>
@@ -926,49 +964,49 @@
                     <img src="assets/linksniff_icon.png" alt="LinkSniff" />
                     <span>LinkSniff</span>
                   </span>
-                  <span style="font-size:0.56rem;font-weight:800;letter-spacing:0.04em;background:var(--primary);color:var(--on-primary);padding:2px 6px;border-radius:6px;">PRO</span>
+                  <span style="font-size:0.625rem;font-weight:600;background:var(--safe-fg);color:var(--card);padding:3px 6px;border-radius:6px;">Pro</span>
                 </div>
-                <div style="font-size:0.7rem;background:var(--tip-bg);border-radius:12px;padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                  <span><strong>You copied a link</strong><br/><small style="color:var(--ink-muted);">Tap once to check safely</small></span>
-                  <span style="background:var(--primary);color:var(--on-primary);padding:4px 10px;border-radius:999px;font-weight:700;">Check</span>
+                <div style="font-size:0.7rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span><strong style="font-weight:600;">You copied a link</strong><br/><small style="color:var(--ink-muted);">Tap once to check safely</small></span>
+                  <span style="background:var(--primary);color:var(--on-primary);padding:4px 10px;border-radius:8px;font-weight:500;">Check</span>
                 </div>
                 <div class="p-card">
-                  <div style="font-size:0.78rem;color:var(--ink-muted);">Paste a message or link to check...</div>
-                  <div class="pill-row" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                    <span class="mini-pill" style="text-align:center;border-radius:10px;padding:7px 8px;">Paste &amp; Check</span>
-                    <span class="mini-pill" style="text-align:center;border-radius:10px;padding:7px 8px;">Scan QR</span>
+                  <div style="font-size:0.76rem;color:var(--ink-muted);">Paste a message or link to check</div>
+                  <div class="pill-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <span class="mini-pill" style="text-align:center;">Paste &amp; check</span>
+                    <span class="mini-pill" style="text-align:center;">Scan QR</span>
                   </div>
                 </div>
-                <div style="align-self:flex-start;font-size:0.62rem;font-weight:700;color:var(--primary);background:var(--card);border:1px solid var(--border);border-radius:999px;padding:4px 9px;">
-                  ▷ Try a sample AusPost scam
+                <div style="align-self:flex-start;font-size:0.64rem;font-weight:500;color:var(--primary);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 8px;">
+                  Try a sample AusPost scam
                 </div>
                 <div class="toggle-card">
                   <div>
-                    <strong style="display:inline-flex;align-items:center;gap:5px;">Online Safety Check <span style="font-size:0.5rem;font-weight:800;background:var(--primary);color:var(--on-primary);padding:1px 5px;border-radius:5px;">PRO</span></strong>
-                    <small>Unlimited deep scans • No VPN</small>
+                    <strong style="display:inline-flex;align-items:center;gap:6px;">Online Safety Check <span style="font-size:0.56rem;font-weight:600;background:var(--safe-fg);color:var(--card);padding:2px 5px;border-radius:4px;">Pro</span></strong>
+                    <small>Unlimited deep scans · No VPN</small>
                   </div>
                   <span class="fake-switch"></span>
                 </div>
-                <div style="font-size:0.58rem;line-height:1.3;background:var(--tip-bg);color:var(--ink);border-radius:11px;padding:6px 9px;font-weight:600;">
-                  🛡 Getting lots of scam texts? Check privately in <strong>Breach &amp; Safety</strong>.
+                <div style="font-size:0.6rem;line-height:1.35;background:var(--surface);border:1px solid var(--border);color:var(--ink-muted);border-radius:8px;padding:8px 10px;font-weight:400;">
+                  Getting lots of scam texts? Check privately in <strong style="color:var(--ink);font-weight:500;">Breach &amp; Safety</strong>.
                 </div>
-                <div class="p-card" style="background:var(--surface);border-color:transparent;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;">
+                <div class="p-card" style="background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;">
                   <div>
-                    <div style="font-size:0.68rem;font-weight:700;">Pin LinkSniff to Share Sheet</div>
-                    <div style="font-size:0.58rem;color:var(--ink-muted);">Pinned ✓ · Tested once ✓</div>
+                    <div style="font-size:0.68rem;font-weight:500;">Pin LinkSniff to Share Sheet</div>
+                    <div style="font-size:0.58rem;color:var(--ink-muted);">Pinned · Tested once</div>
                   </div>
-                  <span style="font-size:0.6rem;font-weight:700;color:var(--primary);">Guide ›</span>
+                  <span style="font-size:0.62rem;font-weight:500;color:var(--primary);">Guide ›</span>
                 </div>
                 <div class="tools-grid" style="margin-top:0;">
                   <div class="tool-tile">Breach &amp; Safety</div>
-                  <div class="tool-tile">History (4)</div>
+                  <div class="tool-tile" style="font-variant-numeric:tabular-nums;">History (4)</div>
                   <div class="tool-tile">Family Sharing</div>
                 </div>
-                <div style="background:var(--high-bg);color:var(--high-fg);border-radius:14px;padding:8px 10px;font-size:0.66rem;">
-                  <strong>Already clicked a bad link?</strong>
-                  <div style="color:var(--ink);font-size:0.58rem;margin-top:2px;line-height:1.3;">5 calm first-aid steps with direct links to <u><strong>IDCARE</strong></u> and <u><strong>Scamwatch</strong></u>.</div>
+                <div style="background:var(--high-bg);color:var(--high-fg);border-radius:12px;padding:8px 10px;font-size:0.66rem;">
+                  <strong style="font-weight:600;">Already clicked a bad link?</strong>
+                  <div style="color:var(--ink);font-size:0.58rem;margin-top:2px;line-height:1.35;">5 calm first-aid steps with direct links to <u><strong style="font-weight:600;">IDCARE</strong></u> and <u><strong style="font-weight:600;">Scamwatch</strong></u>.</div>
                 </div>
-                <div style="text-align:center;font-size:0.6rem;font-weight:700;color:var(--primary);margin-top:auto;">
+                <div style="text-align:center;font-size:0.62rem;font-weight:500;color:var(--primary);margin-top:auto;">
                   Send beta feedback
                 </div>
               </div>
@@ -980,34 +1018,57 @@
           <div class="screen-card" id="screen-paywall">
             <div class="phone">
               <div class="notch"></div>
-              <div class="phone-body">
-                <div style="text-align:right;font-size:0.66rem;color:var(--ink-muted);font-weight:600;">
-                  No VPN · No SMS reading · No account
+              <div class="phone-body" style="gap:10px;">
+                <div class="p-steps">
+                  <span class="on"></span>
+                  <span class="on"></span>
+                  <span class="on"></span>
                 </div>
-                <div class="p-h1">Stop getting “Is this safe?” texts.</div>
-                <div class="p-sub">Less than A$7 per person/year on Family — calm protection before anyone taps.</div>
-                <div class="p-card">
-                  <ul class="bullets">
+                <div>
+                  <div class="p-h1" style="font-size:1.12rem;">Stop getting “Is this safe?” texts</div>
+                  <div style="font-size:0.64rem;color:var(--ink-muted);margin-top:4px;font-weight:500;">
+                    <span class="check-ok">✓</span> No VPN · No SMS reading · No account required
+                  </div>
+                </div>
+                <div>
+                  <div style="font-size:0.62rem;color:var(--ink-muted);font-weight:500;margin-bottom:5px;">Both Pro plans include</div>
+                  <ul class="bullets" style="gap:4px;">
                     <li><span class="check-ok">✓</span><span>Unlimited deep scam scans &amp; redirect checks</span></li>
                     <li><span class="check-ok">✓</span><span>Instant SMS, email &amp; QR link checks</span></li>
                     <li><span class="check-ok">✓</span><span>Australian scam &amp; first-aid guides</span></li>
                   </ul>
                 </div>
-                <div class="plan-card selected">
-                  <span class="plan-badge">BEST VALUE</span>
-                  <div class="plan-title">Sniffy Family — A$34.99/year</div>
-                  <div class="plan-sub">Up to 5 family members • Cancel anytime</div>
+                <div class="plan-card selected" style="border-width:2px;background:color-mix(in srgb, var(--primary) 6%, var(--card));padding:11px 12px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <div class="plan-title" style="display:flex;align-items:center;gap:6px;">
+                      <span style="width:12px;height:12px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-size:0.5rem;display:inline-flex;align-items:center;justify-content:center;">✓</span>
+                      <span>Sniffy Family</span>
+                    </div>
+                    <span class="plan-badge" style="background:var(--primary);color:var(--on-primary);">Best value</span>
+                  </div>
+                  <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;padding-left:18px;">
+                    <span style="font-size:0.86rem;font-weight:600;color:var(--primary);font-variant-numeric:tabular-nums;">$34.99/yr AUD</span>
+                    <span style="font-size:0.6rem;font-weight:500;color:var(--primary);">Less than A$7/person/yr</span>
+                  </div>
+                  <div class="plan-sub" style="padding-left:18px;">Up to 5 phones · Unlimited deep scans</div>
                 </div>
-                <div class="plan-card">
-                  <div class="plan-title">Sniffy Personal — A$19.99/year</div>
-                  <div class="plan-sub">For 1 person • Cancel anytime</div>
+                <div class="plan-card" style="padding:10px 12px;">
+                  <div class="plan-title" style="display:flex;align-items:center;gap:6px;">
+                    <span style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink-subtle);display:inline-block;"></span>
+                    <span>Sniffy Personal</span>
+                  </div>
+                  <div style="font-size:0.78rem;font-weight:600;margin-top:3px;padding-left:18px;font-variant-numeric:tabular-nums;">$19.99/yr AUD</div>
+                  <div class="plan-sub" style="padding-left:18px;">1 phone · Unlimited deep scans</div>
                 </div>
-                <div class="p-btn">Get Sniffy Family — A$34.99/yr</div>
-                <div style="text-align:center;font-size:0.66rem;color:var(--ink-muted);">
-                  Billed yearly on iPhone. Free during Android launch.
+                <div class="p-btn">Get Sniffy Family — $34.99/yr AUD</div>
+                <div style="text-align:center;font-size:0.6rem;color:var(--ink-muted);margin-top:-4px;">
+                  Billed yearly · Up to 5 phones · Cancel anytime
                 </div>
-                <div style="text-align:center;font-size:0.64rem;color:var(--ink-muted);margin-top:2px;">
-                  Continue with Free Plan (5 sniffs/mo) • Restore Purchases
+                <div style="text-align:center;font-size:0.64rem;color:var(--ink-muted);font-weight:500;margin-top:-4px;">
+                  Continue with Free Plan (5 sniffs/mo)
+                </div>
+                <div style="text-align:center;font-size:0.58rem;color:var(--ink-subtle);margin-top:-6px;">
+                  Restore · Privacy Policy · Terms of Use
                 </div>
               </div>
             </div>

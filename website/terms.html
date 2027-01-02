@@ -8,20 +8,22 @@
   <link rel="icon" type="image/png" href="assets/linksniff_icon.png" />
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f0f4f9;
-      --ink: #1f1f1f;
-      --ink-muted: #444746;
-      --border: #dde3ea;
+      --bg: #f5f7fa;
+      --surface: #eceff4;
+      --card: #ffffff;
+      --ink: #111827;
+      --ink-muted: #4b5565;
+      --border: rgba(17, 24, 39, 0.08);
       --primary: #0b57d0;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #101418;
-        --surface: #1e242b;
-        --ink: #e8eaed;
-        --ink-muted: #aab2bc;
-        --border: #2d353f;
+        --bg: #0b0d14;
+        --surface: #1a1e28;
+        --card: #11141c;
+        --ink: #eef0f5;
+        --ink-muted: #a3a9b8;
+        --border: rgba(238, 240, 245, 0.08);
         --primary: #8ab4f8;
       }
     }
@@ -48,21 +50,22 @@
       gap: 10px;
       text-decoration: none;
       color: var(--ink);
-      font-weight: 800;
-      font-size: 19px;
+      font-weight: 600;
+      font-size: 17px;
     }
-    .brand img { width: 32px; height: 32px; border-radius: 9px; }
-    .back { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 14.5px; }
-    h1 { font-size: 32px; letter-spacing: -0.02em; margin-bottom: 8px; }
-    .updated { color: var(--ink-muted); font-size: 14px; margin-bottom: 28px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); }
+    .back { color: var(--primary); text-decoration: none; font-weight: 500; font-size: 14px; }
+    h1 { font-size: 32px; font-weight: 500; margin-bottom: 8px; }
+    .updated { color: var(--ink-muted); font-size: 14px; margin-bottom: 24px; }
     .summary {
-      background: var(--surface);
-      border-radius: 16px;
-      padding: 18px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
       margin-bottom: 28px;
-      font-size: 15.5px;
+      font-size: 15px;
     }
-    h2 { font-size: 20px; margin: 28px 0 10px; }
+    h2 { font-size: 18px; font-weight: 600; margin: 28px 0 8px; }
     p, li { color: var(--ink-muted); font-size: 15.5px; margin-bottom: 12px; }
     ul { padding-left: 22px; }
     a { color: var(--primary); }

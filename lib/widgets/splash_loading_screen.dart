@@ -122,7 +122,7 @@ class _SplashGateState extends State<SplashGate> {
   }
 }
 
-class SplashLoadingScreen extends StatefulWidget {
+class SplashLoadingScreen extends StatelessWidget {
   const SplashLoadingScreen({
     super.key,
     required this.message,
@@ -135,185 +135,174 @@ class SplashLoadingScreen extends StatefulWidget {
   final VoidCallback onStart;
 
   @override
-  State<SplashLoadingScreen> createState() => _SplashLoadingScreenState();
-}
-
-class _SplashLoadingScreenState extends State<SplashLoadingScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  )..repeat(reverse: true);
-
-  late final Animation<double> _scaleAnimation = Tween<double>(
-    begin: 0.96,
-    end: 1.03,
-  ).animate(
-    CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-  );
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hairline = (isDark ? const Color(0xFFEEF0F5) : const Color(0xFF111827))
+        .withValues(alpha: 0.08);
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onStart,
+        onTap: onStart,
         child: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Container(
-                      width: 112,
-                      height: 112,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colorScheme.primary.withValues(
-                              alpha: isDark ? 0.28 : 0.18,
-                            ),
-                            blurRadius: 28,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 360),
+                      curve: const Cubic(0.22, 1, 0.36, 1),
+                      builder: (context, value, child) => Opacity(
+                        opacity: value,
+                        child: Transform.translate(
+                          offset: Offset(0, 8 * (1 - value)),
+                          child: child,
+                        ),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: Image.asset(
-                          'assets/icon/linksniff_icon.png',
-                          fit: BoxFit.cover,
+                      child: Container(
+                        width: 104,
+                        height: 104,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: hairline),
+                          boxShadow: isDark
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.06),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(23),
+                          child: Image.asset(
+                            'assets/icon/linksniff_icon.png',
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'LinkSniff',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      color: colorScheme.onSurface,
+                    const SizedBox(height: 20),
+                    Text(
+                      'LinkSniff',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w500,
+                        color: colorScheme.onSurface,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 28,
-              right: 28,
-              bottom: 32,
-              child: SizedBox(
-                height: 100,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  child: widget.isReady
-                      ? Column(
-                          key: const ValueKey('ready_cta'),
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Sniffy is ready.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size.fromHeight(54),
-                                shape: const StadiumBorder(),
-                              ),
-                              onPressed: widget.onStart,
-                              icon: const Icon(Icons.pets_rounded, size: 20),
-                              label: const Text(
-                                'Start sniffing',
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 32,
+                child: SizedBox(
+                  height: 104,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    switchInCurve: const Cubic(0.22, 1, 0.36, 1),
+                    switchOutCurve: Curves.easeIn,
+                    child: isReady
+                        ? Column(
+                            key: const ValueKey('ready_cta'),
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Sniffy is ready',
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w400,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          key: const ValueKey('loading_state'),
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 140,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: LinearProgressIndicator(
-                                  minHeight: 4,
-                                  backgroundColor: colorScheme.outlineVariant,
-                                  color: colorScheme.primary,
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 44,
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 280),
-                                transitionBuilder: (child, animation) {
-                                  return FadeTransition(
-                                    opacity: animation,
-                                    child: SlideTransition(
-                                      position: Tween<Offset>(
-                                        begin: const Offset(0, 0.25),
-                                        end: Offset.zero,
-                                      ).animate(animation),
-                                      child: child,
-                                    ),
-                                  );
-                                },
-                                child: Text(
-                                  widget.message,
-                                  key: ValueKey(widget.message),
-                                  textAlign: TextAlign.center,
+                                onPressed: onStart,
+                                icon: const Icon(Icons.pets_rounded, size: 18),
+                                label: const Text(
+                                  'Start sniffing',
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w500,
-                                    height: 1.35,
-                                    color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          )
+                        : Column(
+                            key: const ValueKey('loading_state'),
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 144,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 4,
+                                    backgroundColor: colorScheme.outlineVariant,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                height: 44,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 240),
+                                  transitionBuilder: (child, animation) {
+                                    return FadeTransition(
+                                      opacity: animation,
+                                      child: SlideTransition(
+                                        position: Tween<Offset>(
+                                          begin: const Offset(0, 0.2),
+                                          end: Offset.zero,
+                                        ).animate(animation),
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    message,
+                                    key: ValueKey(message),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.4,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

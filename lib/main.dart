@@ -52,31 +52,31 @@ class _AppSemanticColors extends ThemeExtension<_AppSemanticColors> {
   final Color openedBadgeBg;
 
   static const light = _AppSemanticColors(
-    surfaceContainer: Color(0xFFF0F4F9),
+    surfaceContainer: Color(0xFFECEFF4),
     cardSurface: Color(0xFFFFFFFF),
-    safeBg: Color(0xFFE6F4EA),
-    safeFg: Color(0xFF137333),
-    cautionBg: Color(0xFFFEF7E0),
-    cautionFg: Color(0xFFB06000),
-    highBg: Color(0xFFFCE8E6),
-    highFg: Color(0xFFC5221F),
-    tipBg: Color(0xFFE8F0FE),
+    safeBg: Color(0xFFECFDF3),
+    safeFg: Color(0xFF16A34A),
+    cautionBg: Color(0xFFFEF7E6),
+    cautionFg: Color(0xFFB45309),
+    highBg: Color(0xFFFEF2F2),
+    highFg: Color(0xFFDC2626),
+    tipBg: Color(0xFFECEFF4),
     tipAccent: Color(0xFF0B57D0),
-    openedBadgeBg: Color(0xFFE8F0FE),
+    openedBadgeBg: Color(0xFFECEFF4),
   );
 
   static const dark = _AppSemanticColors(
-    surfaceContainer: Color(0xFF1E242B),
-    cardSurface: Color(0xFF14181D),
-    safeBg: Color(0xFF132D1B),
-    safeFg: Color(0xFF81C995),
-    cautionBg: Color(0xFF33260F),
-    cautionFg: Color(0xFFFDD663),
-    highBg: Color(0xFF3B1514),
-    highFg: Color(0xFFF28B82),
-    tipBg: Color(0xFF192434),
+    surfaceContainer: Color(0xFF1A1E28),
+    cardSurface: Color(0xFF11141C),
+    safeBg: Color(0xFF12261C),
+    safeFg: Color(0xFF4CC38A),
+    cautionBg: Color(0xFF2B2110),
+    cautionFg: Color(0xFFE5A93B),
+    highBg: Color(0xFF2E1517),
+    highFg: Color(0xFFE5484D),
+    tipBg: Color(0xFF1A1E28),
     tipAccent: Color(0xFF8AB4F8),
-    openedBadgeBg: Color(0xFF1B2B44),
+    openedBadgeBg: Color(0xFF1A1E28),
   );
 
   @override
@@ -167,12 +167,13 @@ class _LinkSniffAppState extends State<LinkSniffApp> {
     final primaryBlue =
         isDark ? const Color(0xFF8AB4F8) : const Color(0xFF0B57D0);
     final surfaceBg =
-        isDark ? const Color(0xFF101418) : const Color(0xFFFFFFFF);
+        isDark ? const Color(0xFF0B0D14) : const Color(0xFFF5F7FA);
     final semantic = isDark ? _AppSemanticColors.dark : _AppSemanticColors.light;
     final inkPrimary =
-        isDark ? const Color(0xFFE8EAED) : const Color(0xFF1F1F1F);
+        isDark ? const Color(0xFFEEF0F5) : const Color(0xFF111827);
     final inkSecondary =
-        isDark ? const Color(0xFFAAB2BC) : const Color(0xFF444746);
+        isDark ? const Color(0xFFA3A9B8) : const Color(0xFF4B5565);
+    final hairline = inkPrimary.withValues(alpha: 0.08);
 
     final colorScheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFF0B57D0),
@@ -185,8 +186,7 @@ class _LinkSniffAppState extends State<LinkSniffApp> {
       surfaceContainerHighest: semantic.surfaceContainer,
       onSurface: inkPrimary,
       onSurfaceVariant: inkSecondary,
-      outlineVariant:
-          isDark ? const Color(0xFF2D353F) : const Color(0xFFDDE3EA),
+      outlineVariant: hairline,
     );
 
     return ThemeData(
@@ -197,33 +197,32 @@ class _LinkSniffAppState extends State<LinkSniffApp> {
       textTheme: TextTheme(
         headlineSmall: TextStyle(
           fontSize: 26,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: inkPrimary,
-          letterSpacing: -0.3,
         ),
         titleLarge: TextStyle(
           fontSize: 22,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: inkPrimary,
         ),
         titleMedium: TextStyle(
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
           color: inkPrimary,
         ),
         bodyLarge: TextStyle(
-          fontSize: 17,
+          fontSize: 16,
           height: 1.45,
           color: inkPrimary,
         ),
         bodyMedium: TextStyle(
-          fontSize: 16,
+          fontSize: 15,
           height: 1.45,
           color: inkSecondary,
         ),
         labelLarge: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -481,7 +480,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
 
   Future<void> _shareFamilyInvite(String formattedCode) async {
     final text =
-        'Join my LinkSniff Family plan so you can check suspicious links before you tap!\n\n'
+        'Join my LinkSniff Family plan so you can check suspicious links before you tap.\n\n'
         'Open LinkSniff → Family Sharing and enter this short code:\n'
         '$formattedCode\n\n'
         'Get LinkSniff: $_appShareUrl';
@@ -707,7 +706,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
           'Apple could not verify this purchase right now. Please try again.',
         'unsupported' => isIOS
             ? 'In-app purchases require iOS 15 or newer.'
-            : 'In-app purchases are coming soon on Android — enjoy 5 free deep scans every month for now!',
+            : 'In-app purchases are coming soon on Android — enjoy 5 free deep scans every month for now.',
         _ => 'Could not complete purchase right now. Please try again.',
       };
       if (message != null) {
@@ -766,7 +765,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
         pageMessenger.showSnackBar(
           const SnackBar(
             content: Text(
-              'Purchases restored — Sniffy Pro is active!',
+              'Purchases restored — Sniffy Pro is active',
               style: TextStyle(fontSize: 15),
             ),
           ),
@@ -848,7 +847,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       );
       if (!mounted) return;
       final message = switch (status) {
-        'purchased' => 'Thank you so much for supporting LinkSniff!',
+        'purchased' => 'Thank you for supporting LinkSniff',
         'pending' => 'Your tip is pending approval.',
         'not_found' =>
           'Tip Jar is ready — add $productId in App Store Connect (or a StoreKit config in Xcode) to test.',
@@ -1382,7 +1381,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
           Icons.warning_amber_rounded,
         ),
       RiskLevel.high => (
-          'Sniffy caught a scam!',
+          'Sniffy caught a scam',
           appColors.highFg,
           appColors.highBg,
           Icons.gpp_bad_rounded,
@@ -1397,7 +1396,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       useSafeArea: true,
       backgroundColor: colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
@@ -1433,8 +1432,8 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                         Text(
                           badgeText,
                           style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
                             color: fg,
                           ),
                         ),
@@ -1530,47 +1529,53 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
             if (isSafe)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: () {
                   Navigator.of(sheetContext).pop();
                   _openCheckedUrl(launchTarget);
                 },
-                icon: const Icon(Icons.open_in_new_rounded, size: 19),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
                 label: const Text(
-                  'Open Website',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  'Open website',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               )
             else
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: () => Navigator.of(sheetContext).pop(),
-                icon: const Icon(Icons.shield_rounded, size: 19),
+                icon: const Icon(Icons.shield_outlined, size: 18),
                 label: const Text(
-                  'Close & Stay Safe',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  'Close & stay safe',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               ),
             const SizedBox(height: 8),
             if (!isSafe) ...[
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: () {
                   Navigator.of(sheetContext).pop();
                   _askFamilyAboutResult(result);
                 },
-                icon: const Icon(Icons.family_restroom_rounded, size: 19),
+                icon: const Icon(Icons.family_restroom_rounded, size: 18),
                 label: const Text(
-                  'Ask Family (“Is this safe?”)',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  'Ask family (“Is this safe?”)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               ),
               TextButton(
@@ -1579,9 +1584,9 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                   _openCheckedUrl(launchTarget);
                 },
                 child: Text(
-                  'Open Website Anyway',
+                  'Open website anyway',
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -1591,7 +1596,9 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
-                    shape: const StadiumBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _isTrustedHost(result.domain)
                       ? null
@@ -1785,7 +1792,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Subscriptions are coming soon on Android — enjoy LinkSniff free for now!',
+            'Subscriptions are coming soon on Android — enjoy LinkSniff free for now.',
             style: TextStyle(fontSize: 15),
           ),
         ),
@@ -1830,7 +1837,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       clipBehavior: Clip.antiAlias,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return DraggableScrollableSheet(
@@ -1892,7 +1899,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return DraggableScrollableSheet(
@@ -1929,7 +1936,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       await _shareChannel.invokeMethod<void>('shareApp', {'url': _appShareUrl});
     } catch (_) {
       await _copyShareFallback(
-        'Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff! $_appShareUrl',
+        'Sniff out phishy links before you tap — keep yourself and your friends safe with LinkSniff. $_appShareUrl',
       );
     }
   }
@@ -2030,7 +2037,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
       useSafeArea: true,
       backgroundColor: colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return DraggableScrollableSheet(
@@ -2253,8 +2260,10 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                               TargetPlatform.android)
                             FilledButton.tonalIcon(
                               style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 42),
-                                shape: const StadiumBorder(),
+                                minimumSize: const Size(0, 44),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                               onPressed: () {
                                 Navigator.of(sheetContext).pop();
@@ -2264,11 +2273,11 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                                   size: 18),
                               label: Text(
                                 _familyState.isActiveFamily
-                                    ? 'Manage Family'
-                                    : 'Family Sharing',
+                                    ? 'Manage family'
+                                    : 'Family sharing',
                                 style: const TextStyle(
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
@@ -2276,8 +2285,10 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                               Theme.of(context).platform == TargetPlatform.iOS)
                             FilledButton(
                               style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 42),
-                                shape: const StadiumBorder(),
+                                minimumSize: const Size(0, 44),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                               onPressed: () {
                                 Navigator.of(sheetContext).pop();
@@ -2287,7 +2298,7 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                                 'Upgrade to Pro',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
@@ -2433,11 +2444,13 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                 const SizedBox(height: 14),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: const Text('Got it', style: TextStyle(fontSize: 16)),
+                  child: const Text('Got it', style: TextStyle(fontSize: 15)),
                 ),
               ],
             );
@@ -2642,7 +2655,9 @@ class _LinkInspectorPageState extends State<LinkInspectorPage>
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    shape: const StadiumBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     side: BorderSide(color: colorScheme.outlineVariant),
                     backgroundColor: context.appColors.cardSurface,
                     onPressed: () {
@@ -2818,19 +2833,13 @@ class _GeminiGreetingHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ShaderMask(
-          shaderCallback: (bounds) => const LinearGradient(
-            colors: [Color(0xFF1A73E8), Color(0xFF6366F1)],
-          ).createShader(bounds),
-          child: const Text(
-            'Sniff out phishy links',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-              letterSpacing: -0.5,
-              height: 1.2,
-            ),
+        Text(
+          'Sniff out phishy links',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w500,
+            color: colorScheme.onSurface,
+            height: 1.2,
           ),
         ),
         const SizedBox(height: 8),
@@ -3028,13 +3037,15 @@ class _CopiedLinkPromptCard extends StatelessWidget {
           FilledButton(
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: onCheck,
             child: const Text(
               'Check',
-              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),
           IconButton(
@@ -3689,7 +3700,7 @@ class _ResultCardState extends State<_ResultCard> {
           Icons.warning_amber_rounded,
         ),
       RiskLevel.high => (
-          'Sniffy caught a scam!',
+          'Sniffy caught a scam',
           appColors.highFg,
           appColors.highBg,
           Icons.gpp_bad_rounded,
@@ -3920,17 +3931,17 @@ class _ResultCardState extends State<_ResultCard> {
                   Row(
                     children: [
                       Icon(
-                        Icons.auto_awesome_rounded,
+                        Icons.manage_search_rounded,
                         size: 18,
-                        color: colorScheme.primary,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         'In plain English',
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: colorScheme.primary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
                         ),
                       ),
                     ],
@@ -4239,13 +4250,15 @@ class _ResultCardState extends State<_ResultCard> {
                     backgroundColor: appColors.surfaceContainer,
                     foregroundColor: colorScheme.onSurface,
                     minimumSize: const Size.fromHeight(48),
-                    shape: const StadiumBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: widget.onAskFamily,
-                  icon: const Icon(Icons.family_restroom_rounded, size: 20),
+                  icon: const Icon(Icons.family_restroom_rounded, size: 18),
                   label: const Text(
-                    'Ask Family (“Is this safe?”)',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
+                    'Ask family (“Is this safe?”)',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -4255,22 +4268,26 @@ class _ResultCardState extends State<_ResultCard> {
                   backgroundColor: appColors.surfaceContainer,
                   foregroundColor: colorScheme.onSurface,
                   minimumSize: const Size.fromHeight(48),
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: widget.onShare,
-                icon: const Icon(Icons.ios_share_rounded, size: 20),
+                icon: const Icon(Icons.ios_share_rounded, size: 18),
                 label: const Text(
-                  'Warn a Friend',
-                  style: TextStyle(fontSize: 16),
+                  'Warn a friend',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: appColors.highFg,
                   side: BorderSide(color: appColors.highFg, width: 1.5),
-                  minimumSize: const Size.fromHeight(52),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: result.domain.isEmpty
                     ? null
@@ -4286,7 +4303,7 @@ class _ResultCardState extends State<_ResultCard> {
                               FilledButton(
                                 onPressed: () =>
                                     Navigator.of(dialogContext).pop(false),
-                                child: const Text('Stay Safe'),
+                                child: const Text('Stay safe'),
                               ),
                               TextButton(
                                 style: TextButton.styleFrom(
@@ -4294,7 +4311,7 @@ class _ResultCardState extends State<_ResultCard> {
                                 ),
                                 onPressed: () =>
                                     Navigator.of(dialogContext).pop(true),
-                                child: const Text('Open Anyway'),
+                                child: const Text('Open anyway'),
                               ),
                             ],
                           ),
@@ -4303,14 +4320,14 @@ class _ResultCardState extends State<_ResultCard> {
                           await widget.onOpen(launchTarget);
                         }
                       },
-                icon: const Icon(Icons.open_in_browser_rounded, size: 22),
+                icon: const Icon(Icons.open_in_browser_rounded, size: 18),
                 label: const Text(
-                  'Open Website Anyway',
-                  style: TextStyle(fontSize: 17),
+                  'Open website anyway',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               ),
               if (widget.onCheckPasswordLeak != null) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 Center(
                   child: TextButton.icon(
                     onPressed: widget.onCheckPasswordLeak,
@@ -4326,8 +4343,8 @@ class _ResultCardState extends State<_ResultCard> {
                     label: Text(
                       'Typed a password? Check if it leaked',
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                         color: colorScheme.primary,
                       ),
                     ),
@@ -4337,31 +4354,35 @@ class _ResultCardState extends State<_ResultCard> {
             ] else ...[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: result.domain.isEmpty
                     ? null
                     : () => widget.onOpen(launchTarget),
-                icon: const Icon(Icons.open_in_browser_rounded, size: 22),
+                icon: const Icon(Icons.open_in_browser_rounded, size: 18),
                 label: Text(
-                  result.cleanedUrl != null ? 'Open Clean Link' : 'Open Website',
-                  style: const TextStyle(fontSize: 17),
+                  result.cleanedUrl != null ? 'Open clean link' : 'Open website',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
                   backgroundColor: appColors.surfaceContainer,
                   foregroundColor: colorScheme.onSurface,
                   minimumSize: const Size.fromHeight(48),
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: widget.onShare,
-                icon: const Icon(Icons.ios_share_rounded, size: 20),
+                icon: const Icon(Icons.ios_share_rounded, size: 18),
                 label: const Text(
-                  'Share Result with a Friend',
-                  style: TextStyle(fontSize: 16),
+                  'Share result with a friend',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
               ),
               if (result.riskLevel == RiskLevel.caution &&
@@ -4369,14 +4390,16 @@ class _ResultCardState extends State<_ResultCard> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: widget.onAskFamily,
-                  icon: const Icon(Icons.family_restroom_rounded, size: 20),
+                  icon: const Icon(Icons.family_restroom_rounded, size: 18),
                   label: const Text(
-                    'Ask Family (“Is this safe?”)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    'Ask family (“Is this safe?”)',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -4407,20 +4430,21 @@ class _DomainDisplayText extends StatelessWidget {
       final prefix = domain.substring(0, domain.length - reg.length);
       return Text.rich(
         TextSpan(
+          style: const TextStyle(fontFamily: 'monospace'),
           children: [
             TextSpan(
               text: prefix,
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
+                fontSize: 16,
+                fontWeight: FontWeight.w400,
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
             TextSpan(
               text: reg,
               style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
                 color: colorScheme.onSurface,
               ),
             ),
@@ -4432,8 +4456,9 @@ class _DomainDisplayText extends StatelessWidget {
     return Text(
       domain,
       style: TextStyle(
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
+        fontSize: 17,
+        fontFamily: 'monospace',
+        fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
     );
@@ -4770,20 +4795,19 @@ class _ProBadge extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: muted
-            ? colorScheme.onSurfaceVariant.withValues(alpha: 0.16)
+            ? colorScheme.onSurfaceVariant.withValues(alpha: 0.14)
             : appColors.safeFg,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        'PRO',
+        'Pro',
         style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
           height: 1.0,
-          letterSpacing: 0.6,
           color: muted
               ? colorScheme.onSurfaceVariant
               : (isDark ? const Color(0xFF0A1F12) : Colors.white),
@@ -5187,19 +5211,20 @@ class _BreachToolsCardState extends State<_BreachToolsCard> {
                                 const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 1.5,
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: appColors.tipAccent,
-                                    borderRadius: BorderRadius.circular(999),
+                                    color: appColors.tipAccent
+                                        .withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    'PRO',
+                                    'Pro',
                                     style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: appColors.cardSurface,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: appColors.tipAccent,
                                     ),
                                   ),
                                 ),
@@ -5428,8 +5453,10 @@ class _TipJarCard extends StatelessWidget {
                     backgroundColor: appColors.cardSurface,
                     foregroundColor: colorScheme.onSurface,
                     minimumSize: const Size(0, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: isBusy ? null : () => onSelectTip(item.id),
                   child: Text(
@@ -5517,7 +5544,7 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Did you pin LinkSniff?'),
         content: const Text(
-          'If LinkSniff is in your Favourites now, try sharing this pretend link once to feel how fast it checks!',
+          'If LinkSniff is in your Favourites now, try sharing this pretend link once to feel how fast it checks.',
         ),
         actions: [
           TextButton(
@@ -5526,7 +5553,7 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Yes, pinned!'),
+            child: const Text('Yes, pinned'),
           ),
         ],
       ),
@@ -5540,7 +5567,7 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
         ..showSnackBar(
           const SnackBar(
             content: Text(
-              'Now tap "Try sharing a pretend scam" once to test it!',
+              'Now tap "Try sharing a pretend scam" once to test it.',
               style: TextStyle(fontSize: 15),
             ),
             duration: Duration(seconds: 3),
@@ -5562,7 +5589,7 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
     setState(() => _isRequestingTile = false);
 
     final message = switch (status) {
-      'added' => 'Sniff Link tile added to Quick Settings!',
+      'added' => 'Sniff Link tile added to Quick Settings',
       'already_added' => 'Sniff Link is already in your Quick Settings.',
       'dismissed' => null,
       _ =>
@@ -5868,21 +5895,23 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
               const SizedBox(height: 10),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: _openShareSheetGuide,
                 icon: Icon(
                   isIOS ? Icons.ios_share_rounded : Icons.share_rounded,
-                  size: 20,
+                  size: 18,
                 ),
                 label: Text(
                   _isPinned
                       ? 'Try sharing a pretend scam'
                       : 'Open Share Sheet',
                   style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -5890,14 +5919,16 @@ class _ShareSheetOnboardingPageState extends State<ShareSheetOnboardingPage> {
                 const SizedBox(height: 8),
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _isRequestingTile ? null : _requestAddQuickTile,
-                  icon: const Icon(Icons.dashboard_customize_rounded, size: 19),
+                  icon: const Icon(Icons.dashboard_customize_rounded, size: 18),
                   label: const Text(
                     'Add Sniff Link to Quick Settings',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
